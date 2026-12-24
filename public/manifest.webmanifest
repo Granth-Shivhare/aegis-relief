@@ -1,0 +1,1 @@
+{ "name": "ReliefChain", "short_name": "ReliefChain", "start_url": "/", "display": "standalone", "background_color": "#0f0b1e", "theme_color": "#5a32d6", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

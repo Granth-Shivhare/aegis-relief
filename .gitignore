@@ -29,6 +29,7 @@ Thumbs.db
 *.swp
 *.swo
 
-# Uploads / temporary media
+# Uploads / temporary media / runtime data
 uploads/
 tmp/
+data/
