@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { Link2, Menu, Moon, Siren, Sun, X } from 'lucide-react';
 import { api, flushQueue, queued, session, socket } from './api.js';
 import { App, Loading } from './components/ui.jsx';
@@ -21,7 +21,8 @@ function Header({ user, lang, setLang }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   useEffect(() => { setOpen(false); }, [pathname]);
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -30,18 +31,36 @@ function Header({ user, lang, setLang }) {
     setTheme(next);
   };
   const links = [...LINKS, user ? ['/dashboard', 'Dashboard'] : ['/login', 'Sign in']];
-  const item = ({ isActive }) => `rounded-lg px-3 py-2 font-bold ${isActive ? 'bg-tint text-brand' : 'text-muted hover:text-ink'}`;
+  const item = ({ isActive }) => `relative rounded-lg px-3 py-2 font-bold transition-colors ${isActive ? 'text-brand' : 'text-muted hover:text-ink'}`;
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 32, restDelta: 0.001 });
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur-md">
+      <motion.div style={{ scaleX }} className="h-[2.5px] origin-left bg-brand" aria-hidden />
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">
-        <Link to="/" className="mr-auto flex items-center gap-2 font-display text-xl font-bold">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand text-on-brand"><Link2 size={20} aria-hidden /></span>ReliefChain
+        <Link to="/" className="mr-auto flex items-center gap-2 font-display text-xl font-bold transition-transform hover:scale-[1.02]">
+          <span className="grid size-9 place-items-center rounded-lg bg-brand text-on-brand shadow-sm"><Link2 size={20} aria-hidden /></span>ReliefChain
         </Link>
-        <nav className="hidden items-center text-sm lg:flex" aria-label="Main">
-          {links.map(([to, label]) => <NavLink key={to} to={to} className={item}>{t(label)}</NavLink>)}
+        <nav className="hidden items-center gap-0.5 text-sm lg:flex" aria-label="Main">
+          {links.map(([to, label]) => (
+            <NavLink key={to} to={to} className={item}>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="absolute inset-0 -z-10 rounded-lg bg-tint"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  {t(label)}
+                </>
+              )}
+            </NavLink>
+          ))}
         </nav>
         <button className="btn btn-quiet !min-h-10 !px-3" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} aria-label="Change language">{lang === 'en' ? 'हि' : 'EN'}</button>
-        <button className="btn btn-quiet !min-h-10 !px-3" onClick={toggle} aria-label="Switch light or dark theme">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <motion.button whileTap={{ rotate: 180, scale: 0.9 }} transition={{ duration: 0.25 }} className="btn btn-quiet !min-h-10 !px-3" onClick={toggle} aria-label="Switch light or dark theme">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</motion.button>
         <button className="btn btn-quiet !min-h-10 !px-3 lg:!hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">{open ? <X size={18} /> : <Menu size={18} />}</button>
       </div>
       <AnimatePresence initial={false}>
@@ -73,7 +92,8 @@ export default function Root() {
   const [toasts, setToasts] = useState([]);
   const [lang, setLang] = useState(localStorage.getItem('rc-lang') || 'en');
   const [online, setOnline] = useState(navigator.onLine);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
 
   const notify = useCallback((text) => {
     const id = Math.random();
@@ -103,18 +123,28 @@ export default function Root() {
         {!online && <p className="bg-high px-4 py-2 text-center font-bold text-surface">You are offline. Reports are saved on this device and sent when the network returns{queued().length ? ` (${queued().length} waiting)` : ''}.</p>}
         <main className="min-h-[70vh]">
           <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/needs" element={<Needs />} />
-              <Route path="/report" element={<Report />} />
-              <Route path="/donate" element={<Donate />} />
-              <Route path="/track/:code?" element={<Track />} />
-              <Route path="/transparency" element={<Ledger />} />
-              <Route path="/planner" element={<Planner />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="*" element={<Home />} />
-            </Routes>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={pathname}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Routes location={location}>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/needs" element={<Needs />} />
+                  <Route path="/report" element={<Report />} />
+                  <Route path="/donate" element={<Donate />} />
+                  <Route path="/track/:code?" element={<Track />} />
+                  <Route path="/transparency" element={<Ledger />} />
+                  <Route path="/planner" element={<Planner />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="*" element={<Home />} />
+                </Routes>
+              </motion.div>
+            </AnimatePresence>
           </Suspense>
         </main>
         <Footer demo={config?.demo} />

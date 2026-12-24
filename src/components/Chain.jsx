@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import { ago, rupees, useApp } from './ui.jsx';
 
 const TITLES = {
@@ -22,19 +23,29 @@ export default function Chain({ entries, brokenAt }) {
   const { config } = useApp();
   return (
     <ol className="chain">
-      {entries.map((e) => {
+      {entries.map((e, i) => {
         const broken = brokenAt != null && e.index >= brokenAt;
         return (
-          <li key={e.index} className={`card !p-4 ${broken ? '!border-critical' : ''}`}>
+          <motion.li
+            key={e.index}
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.3, delay: Math.min(i * 0.06, 0.3) }}
+            className={`card card-hover !p-4 ${broken ? '!border-critical' : ''}`}
+          >
             <div className="flex flex-wrap justify-between gap-x-3">
-              <strong>{TITLES[e.type] ?? e.type}</strong>
+              <strong className="flex items-center gap-2">
+                <span className={`pulse-dot ${broken ? 'text-critical pulse-critical' : 'text-low'}`} aria-hidden />
+                {TITLES[e.type] ?? e.type}
+              </strong>
               <span className="text-sm text-muted">#{e.index}, {ago(e.ts)}</span>
             </div>
             <p className="break-words text-muted">{detail(e, config?.categories)}</p>
             <p className={`mt-1 truncate font-mono text-xs ${broken ? 'text-critical' : 'text-muted'}`} title={e.hash}>
               {broken ? 'Does not match: ' : ''}{e.hash.slice(0, 24)}…
             </p>
-          </li>
+          </motion.li>
         );
       })}
     </ol>
