@@ -26,7 +26,14 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {});
 });
 
-const port = Number(process.env.PORT) || 5000;
+const port = Number(process.env.PORT) || 5001;
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(`Port ${port} is already in use. Set a different PORT in server/.env.`);
+    process.exit(1);
+  }
+  throw err;
+});
 server.listen(port, () => {
   console.log(`AegisRelief API listening on http://localhost:${port}`);
 });

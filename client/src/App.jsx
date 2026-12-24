@@ -26,7 +26,7 @@ export default function App() {
     fetch("/api/health")
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("Offline"))))
       .then((data) => setApiStatus(data.status ?? "ok"))
-      .catch(() => setApiStatus("offline (start server on :5000)"));
+      .catch(() => setApiStatus("offline (start server on :5001)"));
   }, []);
 
   return (

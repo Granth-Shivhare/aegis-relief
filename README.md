@@ -87,7 +87,7 @@ cp .env.example .env
 npm install
 npm run dev
 ```
-The API server runs on `http://localhost:5000` by default (`GET /api/health`).
+The API server runs on `http://localhost:5001` by default (`GET /api/health`).
 
 ### 3. Start the Frontend (`client/`)
 ```bash
