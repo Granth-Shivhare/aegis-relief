@@ -179,7 +179,7 @@ function Footer({ demo }) {
   return (
     <footer className="mt-8 border-t border-line px-4 pt-6 pb-24 text-center text-sm text-muted">
       <p className="font-bold text-ink">{t('In immediate danger? Call 112.')}</p>
-      <p>{t('ReliefChain, built by team Mission Relief.')}{demo ? ` ${t('Demo mode: campaigns and payments are samples.')}` : ''}</p>
+      <p>{t('ReliefChain, built by team Gryffindor.')}{demo ? ` ${t('Demo mode: campaigns and payments are samples.')}` : ''}</p>
     </footer>
   );
 }

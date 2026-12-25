@@ -15,7 +15,7 @@ const hi = {
   'SOS': 'आपातकाल',
   'Skip to main content': 'मुख्य सामग्री पर जाएँ',
   'In immediate danger? Call 112.': 'तुरंत ख़तरा है? 112 पर कॉल करें।',
-  'ReliefChain, built by team Mission Relief.': 'ReliefChain, टीम Mission Relief द्वारा निर्मित।',
+  'ReliefChain, built by team Gryffindor.': 'ReliefChain, टीम Gryffindor द्वारा निर्मित।',
   'Demo mode: campaigns and payments are samples.': 'डेमो मोड: अभियान और भुगतान केवल उदाहरण के लिए हैं।',
   'You are offline. Reports are saved on this device and sent when the network returns': 'आप ऑफ़लाइन हैं। रिपोर्ट इस डिवाइस पर सहेजी गई हैं और नेटवर्क आने पर भेज दी जाएँगी',
 
