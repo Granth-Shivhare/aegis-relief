@@ -24,31 +24,31 @@ export default function Login() {
   }
 
   return (
-    <Page title={mode === 'login' ? t('Sign in') : 'Create account'}>
+    <Page title={mode === 'login' ? t('Sign in') : t('Create account')}>
       <div className="grid max-w-md gap-4">
         {config?.demo && (
           <div className="card">
-            <h3>Try a demo role</h3>
+            <h3>{t('Try a demo role')}</h3>
             <div className="mt-3 flex flex-wrap gap-2">
               {['admin', 'ngo', 'donor', 'supplier', 'volunteer'].map((r) => <button key={r} className="btn btn-quiet capitalize" onClick={() => send({ email: `${r}@demo.in`, password: config.demoPassword }, '/auth/login')}>{r === 'ngo' ? 'NGO' : r}</button>)}
             </div>
           </div>
         )}
-        {state.pending ? <p className="card">Account created. An admin must approve it before you can sign in.</p> : (
+        {state.pending ? <p className="card">{t('Account created. An admin must approve it before you can sign in.')}</p> : (
           <form className="card grid gap-3" onSubmit={(e) => { e.preventDefault(); send(form, `/auth/${mode}`); }}>
             {mode === 'register' && (<>
-              <label className="field">Name or organisation<input className="input" required value={form.name} onChange={set('name')} /></label>
-              <label className="field">I am a
+              <label className="field">{t('Name or organisation')}<input className="input" required value={form.name} onChange={set('name')} /></label>
+              <label className="field">{t('I am a')}
                 <select className="input" value={form.role} onChange={set('role')}><option value="donor">Donor</option><option value="volunteer">Volunteer</option><option value="ngo">NGO (needs approval)</option><option value="supplier">Supplier (needs approval)</option></select>
               </label>
             </>)}
-            <label className="field">Email<input className="input" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /></label>
-            <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : 1} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={set('password')} /></label>
+            <label className="field">{t('Email')}<input className="input" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /></label>
+            <label className="field">{t('Password')}<input className="input" type="password" required minLength={mode === 'register' ? 8 : 1} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={set('password')} /></label>
             <Problem error={state.error} />
-            <button className="btn btn-primary" disabled={state.busy}>{mode === 'login' ? t('Sign in') : 'Create account'}</button>
+            <button className="btn btn-primary" disabled={state.busy}>{mode === 'login' ? t('Sign in') : t('Create account')}</button>
           </form>
         )}
-        <button className="cursor-pointer text-left font-bold text-brand underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setState({}); }}>{mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>
+        <button className="cursor-pointer text-left font-bold text-brand underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setState({}); }}>{mode === 'login' ? t('New here? Create an account') : t('Already have an account? Sign in')}</button>
       </div>
     </Page>
   );

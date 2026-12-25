@@ -110,3 +110,18 @@ test('SMS reports and routing rules', async () => {
   const order = L.routeOrder({ lat: 0, lng: 0 }, [{ lat: 3, lng: 0 }, { lat: 1, lng: 0 }, { lat: 2, lng: 0 }]);
   assert.deepEqual(order.map((s) => s.lat), [1, 2, 3]);
 });
+
+test('health endpoint, security headers, and role/auth enforcement', async () => {
+  const res = await fetch(base + '/api/health');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.ok(res.headers.get('permissions-policy'));
+  const health = await res.json();
+  assert.equal(health.status, 'ok');
+  assert.equal(health.service, 'reliefchain-api');
+
+  assert.equal((await api('/api/admin/tamper', { method: 'POST' })).status, 401, 'unauthenticated blocked');
+  assert.equal((await api('/api/admin/tamper', { role: 'donor', method: 'POST' })).status, 403, 'wrong role blocked');
+  assert.equal((await api('/api/shipments', { role: 'donor' })).status, 403, 'donor cannot access shipments');
+});

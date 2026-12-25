@@ -167,6 +167,39 @@ const hi = {
   'funded': 'फ़ंडेड',
   'on the way': 'रास्ते में',
   'delivered': 'वितरित',
+
+  // Login page
+  'Create account': 'खाता बनाएँ',
+  'Try a demo role': 'डेमो भूमिका आज़माएँ',
+  'Account created. An admin must approve it before you can sign in.': 'खाता बन गया है। साइन इन करने से पहले एडमिन की स्वीकृति आवश्यक है।',
+  'Name or organisation': 'नाम या संस्था',
+  'I am a': 'मैं हूँ',
+  'Email': 'ईमेल',
+  'Password': 'पासवर्ड',
+  'New here? Create an account': 'नए हैं? नया खाता बनाएँ',
+  'Already have an account? Sign in': 'पहले से खाता है? साइन इन करें',
+
+  // Transparency / Ledger page
+  'Every step is written to a hash chain: each entry contains the fingerprint of the one before it, so a quiet edit is detectable.': 'हर कदम एक हैश चेन में दर्ज होता है: प्रत्येक प्रविष्टि में पिछली प्रविष्टि का फ़िंगरप्रिंट होता है, इसलिए कोई भी अनधिकृत बदलाव तुरंत पकड़ा जा सकता है।',
+  'Tampering detected': 'रिकॉर्ड में छेड़छाड़ पाई गई',
+  'Money by category': 'श्रेणी के अनुसार राशि',
+  'Raised against what is still short, in rupees.': 'जुटाई गई राशि और शेष कमी (रुपयों में)।',
+  'Reports by stage': 'चरण के अनुसार रिपोर्ट',
+  'No verified deliveries yet.': 'अभी कोई सत्यापित डिलीवरी नहीं है।',
+  'Ledger': 'लेजर',
+  'Demo: secretly edit a donation': 'डेमो: दान रिकॉर्ड बदलकर देखें',
+  'Demo: restore the record': 'डेमो: रिकॉर्ड वापस ठीक करें',
+  'Anchor on-chain': 'ऑन-चेन दर्ज करें',
+
+  // Planner page
+  'Estimate what a camp needs, using planning figures from the Sphere humanitarian standards. Adjust for local conditions.': 'Sphere मानवीय मानकों के आधार पर शिविर की आवश्यकताओं का अनुमान लगाएँ। स्थानीय परिस्थितियों के अनुसार समायोजित करें।',
+  'Days to cover': 'कितने दिनों के लिए',
+  'Item': 'सामग्री',
+  'Quantity': 'मात्रा',
+  'Basis': 'मानक आधार',
+  'Rough cost': 'अनुमानित लागत',
+  'Rough total:': 'अनुमानित कुल राशि:',
+  'Costs are placeholders: households of five, one ration kit per household per week, one tarpaulin set and one hygiene kit per household. Replace them with supplier quotes.': 'ये लागतें केवल अनुमान के लिए हैं: पाँच लोगों का परिवार, प्रति परिवार प्रति सप्ताह एक राशन किट, एक तिरपाल सेट और एक स्वच्छता किट। इन्हें आपूर्तिकर्ता दरों से बदलें।',
 };
 
 export const Lang = createContext('en');

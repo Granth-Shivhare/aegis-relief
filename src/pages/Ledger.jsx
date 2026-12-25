@@ -21,21 +21,21 @@ export default function Ledger() {
     URL.revokeObjectURL(url);
   };
   return (
-    <Page title={t('Transparency')} intro="Every step is written to a hash chain: each entry contains the fingerprint of the one before it, so a quiet edit is detectable.">
+    <Page title={t('Transparency')} intro={t('Every step is written to a hash chain: each entry contains the fingerprint of the one before it, so a quiet edit is detectable.')}>
       <div role="status" className={`card mb-5 !border-2 ${check.ok ? '!border-low' : '!border-critical'}`}>
-        <h2 className={check.ok ? 'text-low' : 'text-critical'}>{check.ok ? `Record intact: ${check.length} entries checked` : 'Tampering detected'}</h2>
+        <h2 className={check.ok ? 'text-low' : 'text-critical'}>{check.ok ? `Record intact: ${check.length} entries checked` : t('Tampering detected')}</h2>
         <p className="mt-1 break-all text-sm text-muted">{check.ok ? `Latest fingerprint: ${check.head}` : check.reason}</p>
         {user?.role === 'admin' && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {config?.demo && <button className="btn btn-quiet" onClick={() => act('/admin/tamper')}>{check.ok ? 'Demo: secretly edit a donation' : 'Demo: restore the record'}</button>}
-            {config?.anchor && <button className="btn btn-primary" disabled={!check.ok} onClick={() => act('/admin/anchor')}>Anchor on-chain</button>}
+            {config?.demo && <button className="btn btn-quiet" onClick={() => act('/admin/tamper')}>{check.ok ? t('Demo: secretly edit a donation') : t('Demo: restore the record')}</button>}
+            {config?.anchor && <button className="btn btn-primary" disabled={!check.ok} onClick={() => act('/admin/anchor')}>{t('Anchor on-chain')}</button>}
           </div>
         )}
       </div>
       {stats && (
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
           <figure className="card">
-            <figcaption className="mb-3"><h3>Money by category</h3><p className="text-sm text-muted">Raised against what is still short, in rupees.</p></figcaption>
+            <figcaption className="mb-3"><h3>{t('Money by category')}</h3><p className="text-sm text-muted">{t('Raised against what is still short, in rupees.')}</p></figcaption>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={stats.byCategory} layout="vertical" margin={{ left: 8, right: 8 }}>
                 <CartesianGrid horizontal={false} stroke="var(--line)" />
@@ -49,7 +49,7 @@ export default function Ledger() {
             </ResponsiveContainer>
           </figure>
           <figure className="card">
-            <figcaption className="mb-3"><h3>Reports by stage</h3><p className="text-sm text-muted">{stats.medianHours == null ? 'No verified deliveries yet.' : `Median time from report to delivery: ${stats.medianHours} hours.`}</p></figcaption>
+            <figcaption className="mb-3"><h3>{t('Reports by stage')}</h3><p className="text-sm text-muted">{stats.medianHours == null ? t('No verified deliveries yet.') : `Median time from report to delivery: ${stats.medianHours} hours.`}</p></figcaption>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={stats.byStatus} margin={{ left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -63,7 +63,7 @@ export default function Ledger() {
         </div>
       )}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2>Ledger</h2>
+        <h2>{t('Ledger')}</h2>
         <button className="btn btn-quiet no-print" onClick={download}>Download latest {entries.length} entries</button>
       </div>
       <Chain entries={entries.slice(0, 50)} brokenAt={check.brokenAt} />

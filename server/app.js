@@ -142,8 +142,24 @@ export async function createApp(env = process.env) {
   /* ---------- middleware ---------- */
   app.disable('x-powered-by');
   app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(self), geolocation=(self), microphone=(self)',
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    });
     next();
+  });
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'reliefchain-api',
+      storage: store.backend,
+      demo,
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
   });
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '20kb' }));
