@@ -8,9 +8,9 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #0f0b1e; --surface: #19142e; --ink: #efecff; --muted: #aca5ca; --line: #302a52;
-  --brand: #a98fff; --brand-strong: #bca8ff; --on-brand: #150d33; --tint: #261d4a;
-  --critical: #ff7594; --high: #ffa154; --medium: #f0c255; --low: #55d3c2; --gap: #b96f0c;
+  --bg: #050506; --surface: #0e0e11; --ink: #f4f4f5; --muted: #a1a1aa; --line: #27272a;
+  --brand: #8b7cff; --brand-strong: #a79bff; --on-brand: #050506; --tint: #18181d;
+  --critical: #fb7185; --high: #fb923c; --medium: #facc15; --low: #2dd4bf; --gap: #d97706;
   color-scheme: dark;
 }
 @theme inline {
@@ -62,6 +62,6 @@
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @keyframes flowDash { to { stroke-dashoffset: -24; } }
 .leaflet-container { font-family: var(--font-sans); background: var(--tint); }
-:root[data-theme="dark"] .leaflet-tile { filter: invert(1) hue-rotate(195deg) brightness(.92) contrast(.88); }
+:root[data-theme="dark"] .leaflet-tile { filter: invert(1) grayscale(.45) brightness(.88) contrast(.95); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 @media print { header, footer, nav, .no-print { display: none !important; } body { background: #fff; color: #000; } }
