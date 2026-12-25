@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { ago, rupees, useApp } from './ui.jsx';
+import { useT } from '../i18n.js';
 
 const TITLES = {
   NEED_REPORTED: 'Need reported', NEED_VERIFIED: 'Need verified', NEED_REJECTED: 'Report rejected', DONATION: 'Donation received',
@@ -21,6 +22,7 @@ function detail(e, categories) {
 
 export default function Chain({ entries, brokenAt }) {
   const { config } = useApp();
+  const t = useT();
   return (
     <ol className="chain">
       {entries.map((e, i) => {
@@ -37,7 +39,7 @@ export default function Chain({ entries, brokenAt }) {
             <div className="flex flex-wrap justify-between gap-x-3">
               <strong className="flex items-center gap-2">
                 <span className={`pulse-dot ${broken ? 'text-critical pulse-critical' : 'text-low'}`} aria-hidden />
-                {TITLES[e.type] ?? e.type}
+                {t(TITLES[e.type] ?? e.type)}
               </strong>
               <span className="text-sm text-muted">#{e.index}, {ago(e.ts)}</span>
             </div>

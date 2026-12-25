@@ -17,20 +17,20 @@ export default function Needs() {
     (!category || n.category === category) &&
     (status === 'all' || (status === 'open' ? n.status !== 'delivered' : n.status === status)) &&
     `${n.place} ${n.description} ${t(n.label)}`.toLowerCase().includes(q.toLowerCase()));
-  const confirm = (n) => api(`/needs/${n.id}/confirm`, { method: 'POST' }).then(() => notify('Thanks. Your confirmation was added.')).catch((e) => notify(e.message));
+  const confirm = (n) => api(`/needs/${n.id}/confirm`, { method: 'POST' }).then(() => notify(t('Thanks. Your confirmation was added.'))).catch((e) => notify(e.message));
 
   return (
-    <Page title={t('Needs map')} intro="Sorted by priority score. Public locations are rounded to about 1 km to protect households." actions={<Link className="btn btn-primary" to="/report">{t('Report a need')}</Link>}>
+    <Page title={t('Needs map')} intro={t('Sorted by priority score. Public locations are rounded to about 1 km to protect households.')} actions={<Link className="btn btn-primary" to="/report">{t('Report a need')}</Link>}>
       <Problem error={error} />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <input className="input" placeholder="Search place or detail" aria-label="Search needs" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder={t('Search place or detail')} aria-label={t('Search place or detail')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>
+          <option value="">{t('All categories')}</option>
           {Object.entries(config?.categories ?? {}).map(([k, c]) => <option key={k} value={k}>{t(c.label)}</option>)}
         </select>
         <select className="input" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="open">Not yet delivered</option><option value="reported">Awaiting verification</option><option value="verified">Needs funding</option>
-          <option value="funded">Funded</option><option value="in_transit">On the way</option><option value="delivered">Delivered</option><option value="all">Everything</option>
+          <option value="open">{t('Not yet delivered')}</option><option value="reported">{t('Awaiting verification')}</option><option value="verified">{t('Needs funding')}</option>
+          <option value="funded">{t('Funded')}</option><option value="in_transit">{t('On the way')}</option><option value="delivered">{t('Delivered')}</option><option value="all">{t('Everything')}</option>
         </select>
       </div>
       <MapView points={list} popup={(n) => <><strong>{t(n.label)}</strong><br />{n.place}<br />{n.quantity} {n.unit}</>} />
@@ -51,17 +51,17 @@ export default function Needs() {
             </div>
             {n.target > 0 && n.status !== 'reported' && <div><Meter value={n.raised} max={n.target} label="Funding" /><p className="mt-1 text-sm">{rupees(n.raised)} of {rupees(n.target)}{n.pledged ? `, plus ${n.pledged} ${n.unit} pledged as goods` : ''}</p></div>}
             <details className="text-sm text-muted">
-              <summary className="cursor-pointer">Why this score?</summary>
+              <summary className="cursor-pointer">{t('Why this score?')}</summary>
               Severity {n.parts.severity}/40, people {n.parts.people}/25, vulnerable {n.parts.vulnerable}/15, waiting {n.parts.waiting}/10, unmet {n.parts.unmet}/10.
             </details>
             <div className="mt-auto flex flex-wrap gap-2">
-              {n.openUnits > 0 && n.target > 0 && n.status === 'verified' && <Link className="btn btn-primary" to={`/donate?need=${n.id}`}>Help with this</Link>}
-              {n.status !== 'delivered' && <button className="btn btn-quiet" onClick={() => confirm(n)}>I see this too</button>}
+              {n.openUnits > 0 && n.target > 0 && n.status === 'verified' && <Link className="btn btn-primary" to={`/donate?need=${n.id}`}>{t('Help with this')}</Link>}
+              {n.status !== 'delivered' && <button className="btn btn-quiet" onClick={() => confirm(n)}>{t('I see this too')}</button>}
             </div>
           </article>
         ))}
       </div>
-      {!list.length && <Empty>Nothing matches these filters.</Empty>}
+      {!list.length && <Empty>{t('Nothing matches these filters.')}</Empty>}
     </Page>
   );
 }

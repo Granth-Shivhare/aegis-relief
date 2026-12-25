@@ -51,27 +51,27 @@ export default function Donate() {
   }
 
   if (state.code) return (
-    <Page title="Thank you">
+    <Page title={t('Thank you')}>
       <div className="card max-w-xl space-y-4">
-        <p>{config?.payments === 'demo' ? 'Demo payment recorded. No money moved.' : 'Your payment was verified.'} Your tracking code:</p>
+        <p>{config?.payments === 'demo' ? t('Demo payment recorded. No money moved.') : t('Your payment was verified.')}</p>
         <p className="font-display text-3xl font-bold break-all text-brand">{state.code}</p>
-        <Link to={`/track/${state.code}`} className="btn btn-primary">See where it goes</Link>
+        <Link to={`/track/${state.code}`} className="btn btn-primary">{t('See where it goes')}</Link>
       </div>
     </Page>
   );
-  if (state.pledged) return <Page title="Pledge recorded"><div className="card max-w-xl space-y-3"><p>An NGO will contact you about pickup. Please do not send goods until they do.</p><button className="btn btn-quiet" onClick={() => setState({})}>Pledge more</button></div></Page>;
+  if (state.pledged) return <Page title={t('Pledge recorded')}><div className="card max-w-xl space-y-3"><p>{t('An NGO will contact you about pickup. Please do not send goods until they do.')}</p><button className="btn btn-quiet" onClick={() => setState({})}>{t('Pledge more')}</button></div></Page>;
 
   return (
-    <Page title={t('Donate')} intro="Money goes to the need you pick, then to the most urgent gap. Goods are accepted only up to what is still needed, so nothing piles up unused.">
+    <Page title={t('Donate')} intro={t('Money goes to the need you pick, then to the most urgent gap. Goods are accepted only up to what is still needed, so nothing piles up unused.')}>
       <form onSubmit={give} className="grid max-w-3xl gap-4">
         <div className="grid grid-cols-2 gap-2">
-          {[['money', 'Money'], ['goods', 'Goods']].map(([k, l]) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); setState({}); }} className={`btn ${kind === k ? 'btn-primary' : 'btn-quiet'}`}>{l}</button>)}
+          {[['money', t('Money')], ['goods', t('Goods')]].map(([k, l]) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); setState({}); }} className={`btn ${kind === k ? 'btn-primary' : 'btn-quiet'}`}>{l}</button>)}
         </div>
         {campaign && <p className="chip !whitespace-normal">Prioritising: {campaign.name}</p>}
         <div className="card grid gap-4">
-          <label className="field">{kind === 'money' ? 'Put it towards' : 'Which need can you supply?'}
+          <label className="field">{kind === 'money' ? t('Put it towards') : t('Which need can you supply?')}
             <select className="input" value={need ? needId : ''} required={kind === 'goods'} onChange={(e) => setNeedId(e.target.value)}>
-              <option value="">{kind === 'money' ? 'The most urgent need (automatic)' : 'Choose a need'}</option>
+              <option value="">{kind === 'money' ? t('The most urgent need (automatic)') : t('Choose a need')}</option>
               {open.map((n) => <option key={n.id} value={n.id}>{n.label}, {n.place}: {kind === 'money' ? `${rupees(n.gap)} short` : `${n.openUnits} ${n.unit} short`}</option>)}
             </select>
           </label>

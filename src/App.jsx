@@ -86,6 +86,20 @@ function Toasts({ list }) {
   );
 }
 
+function NotFound() {
+  const t = useT();
+  return (
+    <div className="mx-auto max-w-xl px-4 py-20 text-center">
+      <div className="card space-y-4">
+        <p className="font-display text-5xl font-bold text-brand">404</p>
+        <h1 className="!text-2xl">{t('Page not found')}</h1>
+        <p className="text-muted">{t('Looks like this route could not be found. Check the address or return home.')}</p>
+        <Link to="/" className="btn btn-primary">{t('Return home')}</Link>
+      </div>
+    </div>
+  );
+}
+
 export default function Root() {
   const [config, setConfig] = useState(null);
   const [user, setUser] = useState(session.get()?.user ?? null);
@@ -120,8 +134,9 @@ export default function Root() {
     <Lang.Provider value={lang}>
       <App.Provider value={{ config, user, notify }}>
         <Header user={user} lang={lang} setLang={setLang} />
-        {!online && <p className="bg-high px-4 py-2 text-center font-bold text-surface">You are offline. Reports are saved on this device and sent when the network returns{queued().length ? ` (${queued().length} waiting)` : ''}.</p>}
-        <main className="min-h-[70vh]">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:font-bold focus:text-on-brand">{lang === 'hi' ? 'मुख्य सामग्री पर जाएँ' : 'Skip to main content'}</a>
+        {!online && <p className="bg-high px-4 py-2 text-center font-bold text-surface">{lang === 'hi' ? 'आप ऑफ़लाइन हैं। रिपोर्ट इस डिवाइस पर सहेजी गई हैं और नेटवर्क आने पर भेज दी जाएँगी' : 'You are offline. Reports are saved on this device and sent when the network returns'}{queued().length ? ` (${queued().length})` : ''}.</p>}
+        <main id="main-content" className="min-h-[70vh]">
           <Suspense fallback={<Loading />}>
             <AnimatePresence mode="wait">
               <motion.div
@@ -141,7 +156,7 @@ export default function Root() {
                   <Route path="/planner" element={<Planner />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="*" element={<Home />} />
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </motion.div>
             </AnimatePresence>
@@ -164,7 +179,7 @@ function Footer({ demo }) {
   return (
     <footer className="mt-8 border-t border-line px-4 pt-6 pb-24 text-center text-sm text-muted">
       <p className="font-bold text-ink">{t('In immediate danger? Call 112.')}</p>
-      <p>ReliefChain, built by team Mission Relief.{demo ? ' Demo mode: campaigns and payments are samples.' : ''}</p>
+      <p>{t('ReliefChain, built by team Mission Relief.')}{demo ? ` ${t('Demo mode: campaigns and payments are samples.')}` : ''}</p>
     </footer>
   );
 }

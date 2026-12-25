@@ -42,7 +42,7 @@ export default function Home() {
               className="chip mb-4 border border-line bg-surface text-brand"
             >
               <span className="pulse-dot pulse-high" aria-hidden />
-              Verified Disaster-Relief Command Network
+              {t('Verified Disaster-Relief Command Network')}
             </motion.span>
             <motion.h1
               initial={{ opacity: 0, y: 16 }}
@@ -95,7 +95,7 @@ export default function Home() {
                     <span className="grid size-10 place-items-center rounded-xl border border-line bg-surface text-brand shadow-xs">
                       <Icon size={17} aria-hidden />
                     </span>
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-muted">{label}</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-muted">{t(label)}</span>
                   </motion.div>
                 ))}
               </div>
@@ -110,7 +110,7 @@ export default function Home() {
                   ['Verified deliveries', <CountUp key="d" value={stats.deliveries} />],
                 ].map(([k, v]) => (
                   <div key={k} className="flex flex-col-reverse justify-end">
-                    <dt className="text-sm text-muted">{k}</dt>
+                    <dt className="text-sm text-muted">{t(k)}</dt>
                     <dd className="font-display text-2xl font-bold">{v}</dd>
                   </div>
                 ))}
@@ -122,18 +122,18 @@ export default function Home() {
             <div className="mb-3 flex items-baseline justify-between">
               <h3 className="flex items-center gap-2">
                 <span className="pulse-dot pulse-high text-low" aria-hidden />
-                Happening now
+                {t('Happening now')}
               </h3>
-              <Link className="font-bold text-brand underline" to="/transparency">Check the record</Link>
+              <Link className="font-bold text-brand underline" to="/transparency">{t('Check the record')}</Link>
             </div>
-            {ledger ? <Chain entries={ledger.entries.slice(0, 4)} brokenAt={ledger.check.brokenAt} /> : <Empty>Connecting to the ledger…</Empty>}
+            {ledger ? <Chain entries={ledger.entries.slice(0, 4)} brokenAt={ledger.check.brokenAt} /> : <Empty>{t('Connecting to the ledger…')}</Empty>}
           </div>
         </div>
       </section>
 
       <section className="py-8">
         <Reveal>
-          <h2 className="mb-5">Active campaigns</h2>
+          <h2 className="mb-5">{t('Active campaigns')}</h2>
         </Reveal>
         <div className="grid gap-4 md:grid-cols-3">
           {campaigns?.map((c, i) => (
@@ -148,19 +148,19 @@ export default function Home() {
                   <p className="mt-1 text-sm"><strong>{rupees(c.raised)}</strong> of {rupees(c.target)}</p>
                 </div>
                 <Link to={`/donate?campaign=${c.id}`} className="btn btn-quiet">
-                  Fund this campaign
+                  {t('Fund this campaign')}
                   <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" aria-hidden />
                 </Link>
               </article>
             </Reveal>
           ))}
-          {campaigns?.length === 0 && <Empty>No campaigns yet. Needs are funded as NGOs verify them.</Empty>}
+          {campaigns?.length === 0 && <Empty>{t('No campaigns yet. Needs are funded as NGOs verify them.')}</Empty>}
         </div>
       </section>
 
       <section className="py-8">
         <Reveal>
-          <h2 className="mb-5">From report to proof</h2>
+          <h2 className="mb-5">{t('From report to proof')}</h2>
           <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-5">
             {STEPS.map(([title, text], i) => (
               <motion.li
@@ -171,8 +171,8 @@ export default function Home() {
                 transition={{ delay: i * 0.06, duration: 0.3 }}
                 className="bg-surface p-4 transition-colors hover:bg-tint/40"
               >
-                <h3><span className="text-brand">{i + 1}.</span> {title}</h3>
-                <p className="mt-1 text-sm text-muted">{text}</p>
+                <h3><span className="text-brand">{i + 1}.</span> {t(title)}</h3>
+                <p className="mt-1 text-sm text-muted">{t(text)}</p>
               </motion.li>
             ))}
           </ol>
@@ -181,8 +181,8 @@ export default function Home() {
 
       <section className="py-8">
         <Reveal>
-          <h2 className="mb-2">Official alerts</h2>
-          <p className="mb-4 text-muted">From NDMA SACHET and USGS. Refreshed every five minutes.</p>
+          <h2 className="mb-2">{t('Official alerts')}</h2>
+          <p className="mb-4 text-muted">{t('From NDMA SACHET and USGS. Refreshed every five minutes.')}</p>
         </Reveal>
         {alerts?.unavailable.length > 0 && <p className="mb-3 text-sm text-high">Could not reach {alerts.unavailable.join(' and ')} just now.</p>}
         <ul className="grid gap-2">
@@ -200,7 +200,7 @@ export default function Home() {
             </motion.li>
           ))}
         </ul>
-        {alerts && !alerts.items.length && <Empty>No alerts to show.</Empty>}
+        {alerts && !alerts.items.length && <Empty>{t('No alerts to show.')}</Empty>}
       </section>
     </div>
   );

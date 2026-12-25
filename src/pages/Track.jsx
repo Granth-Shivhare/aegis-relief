@@ -6,10 +6,11 @@ import { useT } from '../i18n.js';
 
 const STAGES = ['reported', 'verified', 'funded', 'in_transit', 'delivered'];
 function Journey({ status }) {
+  const t = useT();
   const at = STAGES.indexOf(status);
   return (
     <ol className="grid grid-cols-5 gap-1 text-center text-xs sm:text-sm" aria-label={`Current stage: ${status.replace('_', ' ')}`}>
-      {STAGES.map((s, i) => <li key={s} className={i <= at ? 'font-bold text-brand' : 'text-muted'}><div className={`mb-1 h-2 rounded-full ${i <= at ? 'bg-brand' : 'bg-tint'}`} /><span className="capitalize">{s === 'in_transit' ? 'on the way' : s}</span></li>)}
+      {STAGES.map((s, i) => <li key={s} className={i <= at ? 'font-bold text-brand' : 'text-muted'}><div className={`mb-1 h-2 rounded-full ${i <= at ? 'bg-brand' : 'bg-tint'}`} /><span className="capitalize">{t(s === 'in_transit' ? 'on the way' : s)}</span></li>)}
     </ol>
   );
 }
@@ -24,12 +25,12 @@ export default function Track() {
   const fresh = data?.code === code?.toUpperCase() ? data : null;
   const recent = JSON.parse(localStorage.getItem('rc-codes') || '[]');
   return (
-    <Page title={t('Track')} intro="Enter a donation code (DN-) or a report code (ND-).">
+    <Page title={t('Track')} intro={t('Enter a donation code (DN-) or a report code (ND-).')}>
       <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) go(`/track/${input.trim().toUpperCase()}`); }} className="flex max-w-xl gap-2">
         <input className="input" aria-label="Tracking code" placeholder="DN-1A2B3C4D5E" value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn btn-primary">{t('Track')}</button>
       </form>
-      {!code && recent.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">Reported from this device:</span>{recent.map((c) => <button key={c} className="chip cursor-pointer" onClick={() => go(`/track/${c}`)}>{c}</button>)}</div>}
+      {!code && recent.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-muted">{t('Reported from this device:')}</span>{recent.map((c) => <button key={c} className="chip cursor-pointer" onClick={() => go(`/track/${c}`)}>{c}</button>)}</div>}
       <div className="mt-6 max-w-3xl space-y-4">
         <Problem error={code && !fresh ? error : null} />
         {fresh?.type === 'donation' && (<>
@@ -37,8 +38,8 @@ export default function Track() {
             <h2>{rupees(fresh.amount)} from {fresh.donor}</h2>
             <p className="text-muted">{ago(fresh.createdAt)}{fresh.mode === 'demo' ? ', demo payment' : ''}</p>
             {fresh.pooled > 0 && <p className="mt-2">{rupees(fresh.pooled)} is waiting for the next verified need.</p>}
-            <button className="btn btn-quiet no-print mt-3" onClick={() => window.print()}>Print acknowledgement</button>
-            <p className="mt-2 text-sm text-muted">This is an acknowledgement, not a tax-exemption certificate.</p>
+            <button className="btn btn-quiet no-print mt-3" onClick={() => window.print()}>{t('Print acknowledgement')}</button>
+            <p className="mt-2 text-sm text-muted">{t('This is an acknowledgement, not a tax-exemption certificate.')}</p>
           </div>
           {fresh.items.map((it) => (
             <div key={it.need.id} className="card space-y-3">
@@ -53,11 +54,11 @@ export default function Track() {
         {fresh?.type === 'need' && (
           <div className="card space-y-4">
             <h2>{t(fresh.need.label)}: {fresh.need.quantity} {config?.categories[fresh.need.category]?.unit}</h2>
-            {fresh.need.status === 'rejected' ? <p className="text-critical">An NGO reviewed this report and could not verify it.</p> : <Journey status={fresh.need.status} />}
+            {fresh.need.status === 'rejected' ? <p className="text-critical">{t('An NGO reviewed this report and could not verify it.')}</p> : <Journey status={fresh.need.status} />}
             {fresh.shipments.map((s) => (
               <div key={s.code} className="rounded-xl bg-tint p-3">
                 <p className="flex flex-wrap items-center gap-2"><Status value={s.status} />{s.code}, {s.qty} units</p>
-                {s.otp && <p className="mt-2">Delivery code: <strong className="font-display text-2xl tracking-widest">{s.otp}</strong><br /><span className="text-sm">Tell the volunteer only after you receive the supplies.</span></p>}
+                {s.otp && <p className="mt-2">{t('Delivery code:')} <strong className="font-display text-2xl tracking-widest">{s.otp}</strong><br /><span className="text-sm">{t('Tell the volunteer only after you receive the supplies.')}</span></p>}
               </div>
             ))}
           </div>
