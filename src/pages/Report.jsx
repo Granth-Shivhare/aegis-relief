@@ -1,3 +1,4 @@
+import { CATEGORIES, VULNERABLE } from '../../server/logic.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LocateFixed, Mic } from 'lucide-react';
@@ -80,11 +81,11 @@ export default function Report() {
         <div className="card grid content-start gap-4">
           <label className="field">{t('What is needed?')}
             <select className="input" value={form.category} onChange={set('category')}>
-              {Object.entries(config?.categories ?? {}).map(([k, c]) => <option key={k} value={k}>{t(c.label)}</option>)}
+              {Object.entries(config?.categories ?? CATEGORIES).map(([k, c]) => <option key={k} value={k}>{t(c.label)}</option>)}
             </select>
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="field">{t('How much?')} <span className="font-normal text-muted">{t(config?.categories[form.category]?.unit)}</span>
+            <label className="field">{t('How much?')} <span className="font-normal text-muted">{t((config?.categories ?? CATEGORIES)[form.category]?.unit)}</span>
               <input className="input" type="number" min="1" required value={form.quantity} onChange={set('quantity')} />
             </label>
             <label className="field">{t('People affected')}<span className="font-normal text-muted">&nbsp;</span>
@@ -100,7 +101,7 @@ export default function Report() {
           </fieldset>
           <fieldset><legend className="mb-1 font-bold">{t('Who is there?')}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {config?.vulnerable.map((v) => (
+              {(config?.vulnerable ?? VULNERABLE).map((v) => (
                 <label key={v} className="flex min-h-8 items-center gap-1.5 capitalize">
                   <input type="checkbox" className="size-4 accent-brand" checked={form.vulnerable.includes(v)} onChange={() => setForm({ ...form, vulnerable: form.vulnerable.includes(v) ? form.vulnerable.filter((x) => x !== v) : [...form.vulnerable, v] })} />{t(v)}
                 </label>

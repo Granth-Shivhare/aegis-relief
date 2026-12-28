@@ -34,8 +34,9 @@ export function useLive(path) {
   useEffect(() => {
     load();
     socket.on('change', load);
+    socket.on('connect', load);
     window.addEventListener('rc-session', load);
-    return () => { socket.off('change', load); window.removeEventListener('rc-session', load); };
+    return () => { socket.off('change', load); socket.off('connect', load); window.removeEventListener('rc-session', load); };
   }, [load]);
   return { ...state, reload: load };
 }

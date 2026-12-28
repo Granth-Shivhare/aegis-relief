@@ -1,6 +1,10 @@
 # ReliefChain
 
-Disaster relief you can trace: report a need, verify it, fund it, deliver it, prove it arrived.
+**SKYVEX ’27 · Team Gryffindor · Digital Trust, Finance & Governance**
+
+A volunteer counts eight food kits. The camp counts seven. ReliefChain holds the shipment for review and lets the NGO confirm only the units it can account for. The donor sees the outstanding balance.
+
+[Pitch and pilot plan](PITCH_NOTES.md) · [Architecture and data limits](docs/architecture.md)
 
 ## Run it
 Needs Node 20 or newer.
@@ -15,26 +19,31 @@ While developing: `npm run dev` (open http://localhost:5173). Tests: `npm test`.
 **Demo mode is on by default**: sample campaigns, simulated payments, one-click logins (password `demo1234`), and a tamper button.
 Set `DEMO_MODE=false` before putting it on a public address, or anyone can sign in as admin. See `.env.example`.
 
-## 3-minute demo for judges
-Use two browser windows side by side (one normal, one private).
-1. **Report** a need without logging in. Keep the tracking code. Try reporting the same one again to show duplicate detection.
-2. **NGO** login: verify it.
-3. **Donate** to it. Keep the DN- code.
-4. **NGO**: place the order with the supplier.
-5. **Supplier**: mark dispatched, show the QR label, press "Copy QR text".
-6. **Volunteer**: "I will deliver this". Paste the QR text (or scan it), enter the 4-digit code from the report's Track page,
-   add any photo, tick "pretend I am at the drop point", confirm.
-7. **Track** the DN- code: the donation is followed to delivery.
-8. **Admin** > Transparency page: "secretly edit a donation". The record turns red. Restore it.
+## Demo for judges
+
+Run `npm run build` and `node scripts/demo.js` for a fresh, local-only demo at [the interactive walkthrough](http://127.0.0.1:4179/walkthrough). This uses temporary data and ignores production credentials. The sliders illustrate the same arithmetic used by the server. They never modify records.
+
+For the integrated workflow, use separate browser profiles for the camp, volunteer and NGO.
+
+1. Report 10 food kits. Keep the private ND code with the camp. As NGO, verify at ₹500 per kit.
+2. Donate ₹5,000 in demo mode and save the DN code. As NGO, order the kits. As supplier, dispatch and copy the QR label text.
+3. As volunteer, claim the shipment. Open the ND tracking page in the camp browser. Both forms must load before disconnecting.
+4. Save 8 in the volunteer dashboard and 7 on the camp page. Reconnect both browsers. Share the four-digit code only after checking the handover.
+5. Submit the QR text, code and a fictional photo. Use simulated location in demo mode. The NGO sees 7 agreed, 1 disputed, 2 still due.
+6. Verify with the camp, enter a public reason without personal information and confirm 7. Check the DN page for 7 of 10. Release the remaining 3 only when stock is ready. Repeat pickup with fresh counts and a new code. No second order or charge is created.
+
+## Verification
+
+Run `npm test` for API and rule tests. With Google Chrome installed, run `npm run build`, `npm install --no-save --package-lock=false playwright` and `node --test test/browser.mjs` for an optional browser check. It uses a temporary database, synthetic evidence and simulated network loss. No field performance is claimed.
 
 ## What is in it
 | Area | Features |
 |---|---|
 | Reporting | No account needed, GPS or map pin, photo, voice input, SOS button, SMS format, offline queue, Hindi |
 | Trust | NGO verification, duplicate detection, "I see this too", NGO and supplier accounts need admin approval |
-| Deciding | Explainable 0-100 priority score, automatic matching of money to the most urgent gap |
+| Deciding | Explainable 0-100 priority score, donor and campaign preferences first, then urgency |
 | No waste | Goods pledges capped at what is still needed |
-| Delivery | Supplier orders, volunteer pickup, stop ordering, directions, QR + 500 m GPS check + photo + recipient code, NGO review of flags |
+| Delivery | Separate counts, QR, 500 m location check, photo, recipient code, partial approval and restock |
 | Proof | SHA-256 hash chain, tamper check, ledger download, donation tracking, printable acknowledgement, optional on-chain anchor |
 | Insight | Live map, charts, NDMA SACHET and USGS alerts, Sphere-based relief planner |
 | Everywhere | Phone to desktop, light and dark, installable, live updates over Socket.IO |
@@ -42,7 +51,7 @@ Use two browser windows side by side (one normal, one private).
 ## Real, simulated, untested
 - **Tested here:** API tests (`npm test`), a full browser journey, and anchoring against a local test chain.
 - **Simulated in demo mode:** payments, SMS sending, campaigns and organisations.
-- **Written but not tried against the real service:** MongoDB Atlas, Razorpay, Cloudinary, Twilio, a public testnet,
+- **Written but not tried against the real service:** MongoDB Atlas, Razorpay, Cloudinary, an inbound SMS webhook, a public testnet,
   the SACHET/USGS feeds, map tiles. Try each with your own keys before presenting it as working.
 - **Not tried on a physical phone:** camera scanning and GPS. Both need `https://` (or `localhost`).
 

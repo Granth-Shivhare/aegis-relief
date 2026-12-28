@@ -84,8 +84,8 @@ export async function createApp(env = process.env) {
     applySplit(split);
     const d = { id: randomUUID(), code: code('DN'), donorId, donorName: name, amount, allocations: split, pooled, campaignId, mode, paymentRef, createdAt: Date.now() };
     store.put('donations', d);
-    log('DONATION', { code: d.code, amount, donor: name, mode });
-    for (const s of split) log('MATCHED', { code: d.code, need: s.needId, amount: s.amount });
+    log('DONATION', { reference: d.id, amount, mode });
+    for (const s of split) log('MATCHED', { reference: d.id, need: s.needId, amount: s.amount });
     return d;
   }
 
@@ -98,7 +98,7 @@ export async function createApp(env = process.env) {
       d.allocations.push(...split);
       d.pooled = pooled;
       store.put('donations', d);
-      for (const s of split) log('MATCHED', { code: d.code, need: s.needId, amount: s.amount });
+      for (const s of split) log('MATCHED', { reference: d.id, need: s.needId, amount: s.amount });
     }
   }
 
@@ -113,7 +113,7 @@ export async function createApp(env = process.env) {
   /* ---------- views (what each audience may see) ---------- */
   const publicNeed = (n, exact = false) => {
     const { score, parts } = L.priority(n);
-    const { reporter, code: secretCode, lat, lng, photo, confirmedBy, ...rest } = n;
+    const { reporter, code: secretCode, lat, lng, photo, possibleDuplicate, confirmedBy, ...rest } = n;
     return {
       ...rest,
       ...(exact && photo ? { photo } : {}),
@@ -125,22 +125,29 @@ export async function createApp(env = process.env) {
       target: L.target(n), gap: L.fundingGap(n), openUnits: L.openUnits(n),
     };
   };
+  const remaining = (s) => s.qty - (s.confirmed ?? (s.status === 'verified' ? s.qty : 0));
+  const balance = (s) => s.counts?.driver != null && s.counts?.camp != null && remaining(s) > 0
+    ? L.reconcile(remaining(s), s.counts.driver, s.counts.camp) : null;
   const shipmentView = (s, user) => {
     const n = store.get('needs', s.needId);
     const staff = ['ngo', 'admin'].includes(user.role);
-    const { otp, qrToken, proof, ...rest } = s;
-    const assigned = s.volunteerId === user.id;
+    const { otp, qrToken, proof, counts, campKey, ...rest } = s;
+    const assigned = s.volunteerId === user.id && s.status === 'in_transit';
     return {
-      ...rest, need: publicNeed(n, staff || assigned),
+      ...rest, need: { ...publicNeed(n, staff || assigned), ...(!staff ? { photo: undefined } : {}) },
+      remaining: remaining(s), round: s.round ?? 1,
+      ...(assigned && !staff ? { myCount: counts?.driver } : {}),
+      ...(staff ? { counts, balance: balance(s) } : {}),
       supplierName: store.get('users', s.supplierId)?.name ?? (s.fromPledge ? 'donated goods' : 'direct rescue dispatch'),
       volunteerName: store.get('users', s.volunteerId)?.name ?? null,
-      ...(staff ? { otp, proof, contact: n.reporter } : {}),
+      ...(staff ? { proof, contact: n.reporter } : {}),
       ...(assigned ? { contact: n.reporter } : {}),
     };
   };
 
   /* ---------- middleware ---------- */
   app.disable('x-powered-by');
+  app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
@@ -204,8 +211,10 @@ export async function createApp(env = process.env) {
     await writeFile(path.join(uploads, `${name}.${ext}`), b);
     return { url: `/uploads/${name}.${ext}`, hash };
   }
-  // File names are random; only signed-in NGO and admin users are ever sent these URLs.
-  app.use('/uploads', express.static(uploads));
+  app.use('/uploads', auth('ngo', 'admin'), (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  }, express.static(uploads, { fallthrough: false }));
 
   /* ---------- auth ---------- */
   const session = (u) => ({ token: jwt.sign({ sub: u.id }, secret, { expiresIn: '12h' }), user: { id: u.id, name: u.name, role: u.role, email: u.email } });
@@ -241,7 +250,7 @@ export async function createApp(env = process.env) {
   app.get('/api/needs', (req, res) => {
     const u = userFrom(req);
     const staff = !!u?.approved && ['ngo', 'admin'].includes(u.role);
-    res.json(db.needs.filter((n) => !n.rejected).map((n) => ({ ...publicNeed(n, staff), ...(staff ? { reporter: n.reporter } : {}) })).sort((a, b) => b.score - a.score));
+    res.json(db.needs.filter((n) => !n.rejected).map((n) => ({ ...publicNeed(n, staff), ...(staff ? { reporter: n.reporter, possibleDuplicate: n.possibleDuplicate } : {}) })).sort((a, b) => b.score - a.score));
   });
   app.get('/api/campaigns', (req, res) => res.json(db.campaigns.map((c) => {
     const needs = db.needs.filter((n) => n.campaignId === c.id && n.verified && !n.rejected);
@@ -269,7 +278,15 @@ export async function createApp(env = process.env) {
     });
   });
 
-  app.get('/api/ledger', (req, res) => res.json({ entries: db.ledger.slice(-200).reverse(), check: verifyChain(db.ledger, db.donations) }));
+  app.get('/api/ledger', (_req, res) => {
+    // Old records used private tracking codes. Verify originals but redact the public projection.
+    const entries = db.ledger.slice(-200).reverse().map(entry => {
+      if (!['MATCHED', 'DONATION', 'GOODS_PLEDGED'].includes(entry.type)) return entry;
+      const { code, donor, ...data } = entry.data;
+      return code || donor ? { ...entry, data, redacted: true } : entry;
+    });
+    res.json({ entries, check: verifyChain(db.ledger, db.donations) });
+  });
 
   /* ---------- needs ---------- */
   app.post('/api/needs', limit('report', 60), upload.single('photo'), async (req, res) => {
@@ -280,7 +297,9 @@ export async function createApp(env = process.env) {
       return res.status(409).json({ duplicate: publicNeed(dup), error: 'A similar need is already open within 1 km.' });
     const photo = await savePhoto(req.file);
     const need = addNeed({ ...input, vulnerable: typeof input.vulnerable === 'string' ? input.vulnerable.split(',') : input.vulnerable }, input.source === 'sos' ? 'sos' : 'web');
-    if (photo) { need.photo = photo.url; store.put('needs', need); }
+    if (photo) need.photo = photo.url;
+    if (dup) need.possibleDuplicate = dup.id;
+    if (photo || dup) store.put('needs', need);
     changed(`New need reported: ${L.CATEGORIES[need.category].label}`);
     res.status(201).json({ code: need.code, id: need.id });
   });
@@ -313,7 +332,12 @@ export async function createApp(env = process.env) {
     const parsed = L.parseSms(req.body.Body);
     let reply = 'Format: NEED WATER 200 40 26.14,91.73 note  OR  SOS 26.14,91.73 note';
     if (parsed) {
+      const duplicate = parsed.category !== 'rescue' && L.findDuplicate(db.needs, parsed);
       const need = addNeed({ ...parsed, phone: req.body.From, place: 'Reported by SMS' }, 'sms');
+      if (duplicate) {
+        need.possibleDuplicate = duplicate.id;
+        store.put('needs', need);
+      }
       reply = `ReliefChain received it. Tracking code ${need.code}`;
       changed('New need received by SMS');
     }
@@ -377,7 +401,7 @@ export async function createApp(env = process.env) {
     n.pledged += qty;
     store.put('needs', n);
     const p = store.put('pledges', { id: randomUUID(), needId: n.id, qty, contact, donorName: clean(req.body.name || u?.name, 60) || 'Anonymous', received: false, createdAt: Date.now() });
-    log('GOODS_PLEDGED', { need: n.id, qty, donor: p.donorName });
+    log('GOODS_PLEDGED', { need: n.id, qty });
     changed('Goods were pledged');
     res.status(201).json({ ok: true });
   });
@@ -434,6 +458,15 @@ export async function createApp(env = process.env) {
     res.json(list.map((s) => shipmentView(s, u)).reverse());
   });
 
+  // Assign a token once to handovers started before two-sided counts were added.
+  for (const s of db.shipments) {
+    if (s.status === 'in_transit' && !s.round) {
+      s.round = 1;
+      if (store.get('needs', s.needId).category !== 'rescue') s.campKey = randomUUID();
+      store.put('shipments', s);
+    }
+  }
+
   const getShipment = (id) => store.get('shipments', id) ?? fail(404, 'Shipment not found.');
 
   app.get('/api/shipments/:id/qr', auth('ngo', 'admin', 'supplier'), async (req, res) => {
@@ -458,42 +491,100 @@ export async function createApp(env = process.env) {
     if (s.status !== 'dispatched' || s.volunteerId) fail(409, 'Another volunteer has this delivery.');
     s.volunteerId = req.user.id;
     s.status = 'in_transit';
+    s.round ??= 1;
+    s.campKey = store.get('needs', s.needId).category === 'rescue' ? null : randomUUID();
     store.put('shipments', s);
     log('PICKED_UP', { shipment: s.code, by: req.user.name });
     changed('A volunteer picked up a delivery');
     res.json(shipmentView(s, req.user));
   });
 
-  const complete = (s) => {
+  // The private tracking view grants a one-attempt camp token. Neither party
+  // sees the other's count before submission. Replays cannot change the first vote.
+  app.post('/api/shipments/:id/count', limit('handover', 240), (req, res) => {
+    const s = getShipment(req.params.id);
+    const { side, units, round, token } = req.body;
+    if (side === 'camp') {
+      if (!s.campKey || token !== s.campKey) fail(403, 'Reopen the private report to record a count.');
+    } else if (side === 'driver') {
+      const user = userFrom(req);
+      if (!user?.approved || user.role !== 'volunteer' || user.id !== s.volunteerId)
+        fail(403, 'Only the assigned volunteer can record this count.');
+    } else fail(400, 'Unknown handover role.');
+    if (round !== s.round || s.status !== 'in_transit' || !s.campKey)
+      fail(409, 'This attempt has ended. Refresh the shipment.');
+    if (!Number.isSafeInteger(units) || units < 0 || units > remaining(s)) fail(400, 'Count outside shipment.');
+    s.counts ??= {};
+    if (s.counts[side] != null) {
+      if (s.counts[side] !== units) fail(409, 'Count already recorded. Ask the NGO to restart this attempt.');
+      return res.json({ saved: true });
+    }
+    s.counts[side] = units;
+    store.put('shipments', s);
+    log('COUNT_SAVED', { shipment: s.code, round, side });
+    changed('A handover count was saved');
+    res.json({ saved: true });
+  });
+
+  const resetAttempt = (s, status) => {
+    Object.assign(s, { status, volunteerId: null, proof: null, counts: null,
+      round: (s.round ?? 1) + 1, campKey: null, otp: String(randomInt(1000, 10000)), otpTries: 0 });
+  };
+
+  // Keep the original order and spend intact. Only newly accepted units get credit.
+  const complete = (s, units) => {
     const n = store.get('needs', s.needId);
-    s.status = 'verified';
-    s.deliveredAt = Date.now();
-    n.delivered += s.qty;
+    if (units > remaining(s) || n.delivered + units > n.quantity) fail(409, 'Too many units.');
+    s.confirmed = (s.confirmed ?? 0) + units;
+    n.delivered += units;
+    if (s.confirmed === s.qty) {
+      s.status = 'verified';
+      s.deliveredAt = Date.now();
+      s.campKey = null;
+    } else resetAttempt(s, 'awaiting_stock');
     store.put('needs', n);
   };
+
+  app.post('/api/shipments/:id/restart', auth('ngo', 'admin'), (req, res) => {
+    const s = getShipment(req.params.id);
+    if (!['in_transit', 'awaiting_stock'].includes(s.status) || req.body.round !== (s.round ?? 1))
+      fail(409, 'Refresh this shipment before releasing it.');
+    const restocked = s.status === 'awaiting_stock';
+    resetAttempt(s, 'dispatched');
+    store.put('shipments', s);
+    log(restocked ? 'STOCK_READY' : 'HANDOVER_RESET', { shipment: s.code, remaining: remaining(s), by: req.user.name });
+    changed('Shipment ready for pickup');
+    res.json({ ok: true });
+  });
 
   app.post('/api/shipments/:id/deliver', auth('volunteer'), upload.single('photo'), async (req, res) => {
     const s = getShipment(req.params.id);
     if (s.volunteerId !== req.user.id || s.status !== 'in_transit') fail(409, 'This delivery is not assigned to you.');
     if (String(req.body.qr ?? '').trim() !== `RC:${s.code}:${s.qrToken}`) fail(400, 'That QR code does not belong to this shipment.');
     const n = store.get('needs', s.needId);
+    const round = s.round;
+    const counts = balance(s);
+    if (n.category !== 'rescue' && (!counts || Number(req.body.round) !== round))
+      fail(409, 'Save both counts for this attempt before submitting proof.');
     const here = coord(req.body.lat, req.body.lng);
     const distance = Math.round(L.distanceMetres(here, n));
     const photo = await savePhoto(req.file);
-    if (s.status !== 'in_transit') fail(409, 'This delivery was already submitted.');
+    if (s.round !== round || s.status !== 'in_transit') fail(409, 'This delivery was already submitted.');
     const reused = photo && db.shipments.some((x) => x.id !== s.id && x.proof?.photoHash === photo.hash);
     const otpOk = s.otpTries < 5 && req.body.otp === s.otp;
     s.otpTries += 1;
     const problems = [
+      counts?.disputed && 'Volunteer and camp counts differ',
+      counts?.due && 'Partial delivery',
       distance > L.GEOFENCE_METRES && `GPS is ${distance} m from the drop point`,
       !otpOk && 'Recipient code did not match',
       !photo && 'No photo',
       reused && 'Photo was already used for another delivery',
     ].filter(Boolean);
     s.proof = { ...here, distance, photo: photo?.url ?? null, photoHash: photo?.hash ?? null, at: Date.now(), problems };
-    if (problems.length) s.status = 'flagged'; else complete(s);
+    if (problems.length) s.status = 'flagged'; else complete(s, remaining(s));
     store.put('shipments', s);
-    log(problems.length ? 'DELIVERY_FLAGGED' : 'DELIVERY_VERIFIED', { shipment: s.code, need: s.needId, distance, photoHash: s.proof.photoHash, problems });
+    log(problems.length ? 'DELIVERY_FLAGGED' : 'DELIVERY_VERIFIED', { shipment: s.code, need: s.needId, round, counts, confirmed: s.confirmed ?? 0, distance, photoHash: s.proof.photoHash, problems });
     changed(problems.length ? 'A delivery needs review' : 'Delivery verified');
     res.json({ status: s.status, problems });
   });
@@ -503,10 +594,17 @@ export async function createApp(env = process.env) {
     if (s.status !== 'flagged') fail(409, 'Nothing to review.');
     const note = clean(req.body.note, 200);
     if (!note) fail(400, 'Write a short reason. It goes on the public ledger.');
-    if (req.body.approve) complete(s);
-    else Object.assign(s, { status: 'dispatched', volunteerId: null, proof: null, otpTries: 0 });
+    const { approve, units, round } = req.body;
+    if (typeof approve !== 'boolean' || round !== (s.round ?? 1)) fail(409, 'Refresh this review.');
+    const counts = balance(s);
+    const max = counts ? counts.agreed + counts.disputed : remaining(s);
+    if (approve && (!Number.isSafeInteger(units) || units < 1 || units > max))
+      fail(400, 'Confirm only units accounted for in this handover.');
+    if (approve) complete(s, units);
+    else resetAttempt(s, 'dispatched');
     store.put('shipments', s);
-    log(req.body.approve ? 'REVIEW_APPROVED' : 'REVIEW_REJECTED', { shipment: s.code, by: req.user.name, note });
+    log(approve ? 'REVIEW_APPROVED' : 'REVIEW_REJECTED', { shipment: s.code, round, accepted: approve ? units : 0,
+      remaining: remaining(s), by: req.user.name, note });
     changed('A flagged delivery was reviewed');
     res.json({ ok: true });
   });
@@ -522,7 +620,7 @@ export async function createApp(env = process.env) {
         items: ids.map((id) => ({
           amount: d.allocations.filter((a) => a.needId === id).reduce((t, a) => t + a.amount, 0),
           need: publicNeed(store.get('needs', id)),
-          shipments: db.shipments.filter((s) => s.needId === id).map((s) => ({ code: s.code, status: s.status, qty: s.qty, deliveredAt: s.deliveredAt, distance: s.proof?.distance })),
+          shipments: db.shipments.filter((s) => s.needId === id).map((s) => ({ code: s.code, status: s.status, qty: s.qty, remaining: remaining(s), deliveredAt: s.deliveredAt, distance: s.proof?.distance })),
         })),
       });
     }
@@ -531,7 +629,9 @@ export async function createApp(env = process.env) {
       type: 'need', code: n.code, need: publicNeed(n),
       shipments: db.shipments.filter((s) => s.needId === n.id).map((s) => ({
         code: s.code, status: s.status, qty: s.qty,
-        otp: ['dispatched', 'in_transit'].includes(s.status) ? s.otp : null,
+        remaining: remaining(s),
+        ...(s.status === 'in_transit' ? { otp: n.category === 'rescue' || s.counts?.camp != null ? s.otp : null, id: s.id, round: s.round,
+          token: s.campKey, myCount: s.counts?.camp } : {}),
       })),
     });
   });

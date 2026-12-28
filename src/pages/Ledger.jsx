@@ -22,6 +22,7 @@ export default function Ledger() {
   };
   return (
     <Page title={t('Transparency')} intro={t('Every step is written to a hash chain: each entry contains the fingerprint of the one before it, so a quiet edit is detectable.')}>
+      {entries.some(e => e.redacted) && <p className="mb-3">Older entries hide private details in this export. The server checks the original records.</p>}
       <div role="status" className={`card mb-5 !border-2 ${check.ok ? '!border-low' : '!border-critical'}`}>
         <h2 className={check.ok ? 'text-low' : 'text-critical'}>{check.ok ? `Record intact: ${check.length} entries checked` : t('Tampering detected')}</h2>
         <p className="mt-1 break-all text-sm text-muted">{check.ok ? `Latest fingerprint: ${check.head}` : check.reason}</p>

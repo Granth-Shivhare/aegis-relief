@@ -27,8 +27,8 @@ before(async () => {
 });
 after(async () => { ctx.io.close(); ctx.server.close(); await ctx.store.close(); await rm(dir, { recursive: true, force: true }); });
 
-test('full journey: report, verify, donate, order, dispatch, deliver, trace', async () => {
-  const report = { category: 'food', quantity: 10, people: 40, severity: 3, lat: 23.25, lng: 77.41, name: 'Asha', phone: '9000000000' };
+async function shipmentAt(lat) {
+  const report = { category: 'food', quantity: 10, people: 40, severity: 3, lat, lng: 77.41, name: 'Asha', phone: '9000000000' };
   const need = await api('/api/needs', { body: report });
   assert.equal(need.status, 201);
   assert.equal((await api('/api/needs', { body: report })).status, 409, 'duplicate is caught');
@@ -52,18 +52,32 @@ test('full journey: report, verify, donate, order, dispatch, deliver, trace', as
   const mine = (await api('/api/shipments', { role: 'volunteer' })).data.find((s) => s.id === id);
   assert.ok(!('otp' in mine), 'volunteer never receives the recipient code');
 
-  const otp = (await api(`/api/track/${need.data.code}`)).data.shipments[0].otp;
+  return { need, gift, id, qr, mine };
+}
+
+test('full journey: report, verify, donate, order, dispatch, deliver, trace', async () => {
+  const { need, gift, id, qr } = await shipmentAt(23.25);
+  async function recordCounts() {
+    const camp = (await api(`/api/track/${need.data.code}`)).data.shipments[0];
+    const path = `/api/shipments/${id}/count`;
+    assert.equal((await api(path, { role: 'volunteer', body: { side: 'driver', round: camp.round, units: 10 } })).status, 200);
+    assert.equal((await api(path, { body: { side: 'camp', round: camp.round, token: camp.token, units: 10 } })).status, 200);
+    assert.equal(camp.otp, null);
+    return (await api(`/api/track/${need.data.code}`)).data.shipments[0];
+  }
+  let camp = await recordCounts();
   const deliver = (fields) => {
     const f = new FormData();
-    for (const [k, v] of Object.entries({ qr, otp, lat: 23.2501, lng: 77.4101, ...fields })) f.set(k, v);
+    for (const [k, v] of Object.entries({ qr, otp: camp.otp, round: camp.round, lat: 23.2501, lng: 77.4101, ...fields })) f.set(k, v);
     f.set('photo', new Blob([png], { type: 'image/png' }), 'p.png');
     return api(`/api/shipments/${id}/deliver`, { role: 'volunteer', form: f });
   };
   assert.equal((await deliver({ qr: 'RC:wrong' })).status, 400);
   const far = await deliver({ lat: 23.3 });
   assert.equal(far.data.status, 'flagged');
-  await api(`/api/shipments/${id}/review`, { role: 'ngo', body: { approve: false, note: 'Too far, retry' } });
+  await api(`/api/shipments/${id}/review`, { role: 'ngo', body: { approve: false, round: camp.round, note: 'Too far, retry' } });
   await api(`/api/shipments/${id}/claim`, { role: 'volunteer', method: 'POST' });
+  camp = await recordCounts();
   assert.equal((await deliver({})).data.status, 'verified');
 
   const trace = (await api(`/api/track/${gift.data.code}`)).data;
@@ -124,4 +138,120 @@ test('health endpoint, security headers, and role/auth enforcement', async () =>
   assert.equal((await api('/api/admin/tamper', { method: 'POST' })).status, 401, 'unauthenticated blocked');
   assert.equal((await api('/api/admin/tamper', { role: 'donor', method: 'POST' })).status, 403, 'wrong role blocked');
   assert.equal((await api('/api/shipments', { role: 'donor' })).status, 403, 'donor cannot access shipments');
+});
+
+test('two independent counts, partial receipt, restock and final delivery without double spend', async () => {
+  const { need, gift, id, qr, mine } = await shipmentAt(24.25);
+  const path = `/api/shipments/${id}`;
+  const recipient = async () => (await api(`/api/track/${need.data.code}`)).data.shipments[0];
+  const donor = async () => (await api(`/api/track/${gift.data.code}`)).data.items[0];
+  const camp = await recipient();
+  const count = (body, role) => api(path + '/count', { role, body: { round: camp.round, ...body } });
+  const driver = { side: 'driver', units: 8 };
+  assert.equal((await count(driver, 'donor')).status, 403);
+  assert.equal((await count({ ...driver, units: 11 }, 'volunteer')).status, 400);
+  assert.equal((await count(driver, 'volunteer')).status, 200);
+  assert.equal((await count(driver, 'volunteer')).status, 200);
+  assert.equal((await count({ ...driver, units: 9 }, 'volunteer')).status, 409);
+  assert.equal((await recipient()).myCount, undefined);
+  assert.equal(mine.campKey, undefined);
+  const receipt = { side: 'camp', units: 7 };
+  assert.equal((await count(receipt)).status, 403);
+  const deliver = (c) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ qr, round: c.round, otp: c.otp, lat: 24.25, lng: 77.41 })) form.set(k, v);
+    form.set('photo', new Blob([png, 'kit'], { type: 'image/png' }), 'kit.png');
+    return api(path + '/deliver', { role: 'volunteer', form });
+  };
+  assert.equal((await deliver(camp)).status, 409);
+  assert.equal((await count({ ...receipt, token: camp.token })).status, 200);
+  assert.equal((await deliver(await recipient())).data.status, 'flagged');
+  assert.equal((await donor()).need.delivered, 0);
+  const staff = async () => (await api('/api/shipments', { role: 'ngo' })).data.find(x => x.id === id);
+  const photo = (await staff()).proof.photo;
+  assert.equal((await fetch(base + photo)).status, 401);
+  for (const [role, expected] of [['donor', 403], ['ngo', 200]]) {
+    assert.equal((await fetch(base + photo, { headers: { Authorization: 'Bearer ' + tokens[role] } })).status, expected);
+  }
+  assert.deepEqual((await staff()).balance, { agreed: 7, disputed: 1, due: 2 });
+  assert.ok(!JSON.stringify(await donor()).includes(camp.token));
+  const review = (units) => api(path + '/review', { role: 'ngo', body: { approve: true, round: camp.round, units, note: 'Checked manifest with camp' } });
+  assert.equal((await review(10)).status, 400);
+  assert.equal((await review(7)).status, 200);
+  assert.equal((await review(7)).status, 409);
+  assert.equal((await donor()).need.delivered, 7);
+  assert.equal((await staff()).status, 'awaiting_stock');
+  assert.equal((await staff()).remaining, 3);
+  assert.equal((await api(path + '/restart', { role: 'ngo', body: { round: (await staff()).round } })).status, 200);
+  await api(path + '/claim', { role: 'volunteer', method: 'POST' });
+  const next = await recipient();
+  assert.notEqual(next.token, camp.token);
+  assert.equal((await count({ ...receipt, token: camp.token })).status, 403);
+  assert.equal((await count(driver, 'volunteer')).status, 409);
+  for (const side of ['camp', 'driver']) {
+    assert.equal((await count({ side, units: 3, round: next.round, token: next.token }, side === 'driver' ? 'volunteer' : undefined)).status, 200);
+  }
+  assert.equal((await deliver(await recipient())).data.status, 'verified');
+  assert.equal((await deliver(next)).status, 409);
+  const result = await donor();
+  assert.equal(result.need.delivered, 10);
+  assert.equal(result.need.spent, 5000);
+  assert.equal(result.need.ordered, 10);
+  assert.equal(result.shipments[0].remaining, 0);
+});
+
+test('counts partition the outstanding units for every pair up to 20', () => {
+  for (let n = 1; n <= 20; n++) for (let a = 0; a <= n; a++) for (let b = 0; b <= n; b++) {
+    const c = L.reconcile(n, a, b);
+    assert.equal(c.agreed + c.disputed + c.due, n);
+    assert.deepEqual(c, L.reconcile(n, b, a));
+  }
+  for (const bad of [-1, 1.5, null, '1', 11]) assert.throws(() => L.reconcile(10, bad, 5));
+});
+
+test('the public audit omits donor details and private tracking codes', async () => {
+  const gift = await api('/api/donations', { body: { amount: 537, name: 'Private donor 123' } });
+  const ledger = (await api('/api/ledger')).data;
+  assert.equal(ledger.check.ok, true);
+  assert.ok(!JSON.stringify(ledger).includes(gift.data.code));
+  assert.ok(!JSON.stringify(ledger).includes('Private donor 123'));
+  assert.equal((await api('/api/track/' + gift.data.code)).data.amount, 537);
+});
+
+test('duplicate SMS reports stay open for staff review without exposing a second code', async () => {
+  const body = { Body: 'NEED food 12 12 25.1,75.2 station' };
+  await api('/api/sms', { body });
+  const repeat = (await api('/api/sms', { body })).data;
+  const id = (await api('/api/track/' + repeat.reply.split(' ').at(-1))).data.need.id;
+  const find = async role => (await api('/api/needs', { role })).data.find(n => n.id === id);
+  assert.ok((await find('ngo')).possibleDuplicate);
+  assert.equal((await find()).possibleDuplicate, undefined);
+});
+
+test('delivery evidence limits at 499, 500 and 501 m, missing photo, incorrect code and wrong QR', async () => {
+  const cases = [
+    ['near', 499, 'verified'], ['edge', 500, 'verified'], ['outside', 501, 'flagged'],
+    ['no photo', 15, 'flagged'], ['wrong code', 15, 'flagged'], ['wrong QR', 15, 'rejected'],
+  ];
+  for (const [i, [label, metres, expected]] of cases.entries()) {
+    const lat = 21 + i / 10;
+    const { need, id, qr } = await shipmentAt(lat);
+    const camp = async () => (await api(`/api/track/${need.data.code}`)).data.shipments[0];
+    const { token, round } = await camp();
+    for (const side of ['driver', 'camp']) {
+      const result = await api(`/api/shipments/${id}/count`, {
+        role: side === 'driver' ? 'volunteer' : undefined, body: { side, token, round, units: 10 },
+      });
+      assert.equal(result.status, 200);
+    }
+    const form = new FormData();
+    form.set('lat', lat + metres * 180 / (Math.PI * 6371000));
+    form.set('lng', 77.41);
+    form.set('round', round);
+    form.set('qr', label === 'wrong QR' ? 'wrong' : qr);
+    form.set('otp', label === 'wrong code' ? '0000' : (await camp()).otp);
+    if (label !== 'no photo') form.set('photo', new Blob([png, label], { type: 'image/png' }), 'kit.png');
+    const response = await api(`/api/shipments/${id}/deliver`, { role: 'volunteer', form });
+    assert.equal(response.status === 400 ? 'rejected' : response.data.status, expected, label);
+  }
 });

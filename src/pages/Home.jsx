@@ -9,9 +9,9 @@ import { useT } from '../i18n.js';
 const STEPS = [
   ['Report', 'Anyone reports a need, by web, SMS or SOS.'],
   ['Verify', 'A verified NGO checks it and sets the cost.'],
-  ['Fund', 'Money or goods go to the most urgent gap first.'],
+  ['Fund', 'Donors choose a need or fund urgent gaps.'],
   ['Deliver', 'A supplier packs it and a volunteer takes it there.'],
-  ['Prove', 'QR, GPS, photo and recipient code confirm arrival.'],
+  ['Prove', 'Compare both counts and review delivery evidence.'],
 ];
 
 const FLOW_NODES = [
@@ -49,7 +49,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.42, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
             >
-              {t('Turn Every Donation Into Verified Impact.')}
+              {t('Did the supplies reach the camp?')}
             </motion.h1>
             <motion.p
               initial={{ opacity: 0, y: 12 }}
@@ -57,7 +57,7 @@ export default function Home() {
               transition={{ duration: 0.38, delay: 0.14 }}
               className="mt-5 max-w-xl text-lg text-muted"
             >
-              {t('Report what is needed, fund it, deliver it, and see proof that it arrived.')}
+              {t('Compare the volunteer’s count with the camp’s. Flag missing supplies and track what still needs to arrive.')}
             </motion.p>
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -69,6 +69,7 @@ export default function Home() {
                 {t('Report a need')}
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
+              <Link to="/walkthrough" className="btn btn-quiet">{t('Try a delivery dispute')}</Link>
               <Link to="/donate" className="btn btn-quiet">{t('Donate')}</Link>
             </motion.div>
 

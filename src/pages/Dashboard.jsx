@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { CountForm, Balance } from '../components/Handover.jsx';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { api, session, useLive } from '../api.js';
 import MapView from '../components/MapView.jsx';
@@ -18,6 +19,23 @@ const Section = ({ title, count, children, empty }) => (
   </section>
 );
 
+function Evidence({ url }) {
+  const { notify } = useApp();
+  const [preview, setPreview] = useState('');
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const show = async () => {
+    if (preview) { setPreview(''); return; }
+    if (!url.startsWith('/uploads/')) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
+    try {
+      const response = await fetch(url, { headers: { Authorization: 'Bearer ' + session.get()?.token } });
+      if (!response.ok) throw new Error();
+      setPreview(URL.createObjectURL(await response.blob()));
+    } catch { notify('Could not load this photo. Check your connection and sign-in.'); }
+  };
+  return <><button type="button" className="font-bold text-brand underline" onClick={show}>{preview ? 'Hide photo' : 'View photo'}</button>
+    {preview && <img alt="Evidence for this review" src={preview} className="max-h-64 rounded-lg" />}</>;
+}
+
 /* ---------- NGO ---------- */
 function VerifyCard({ n }) {
   const act = useAct();
@@ -26,9 +44,10 @@ function VerifyCard({ n }) {
     <article className="card space-y-2">
       <div className="flex flex-wrap justify-between gap-2"><h3>{n.label}: {n.quantity} {n.unit}</h3><Urgency need={n} /></div>
       <p className="text-sm text-muted">{n.place}, {n.people} people, {ago(n.createdAt)}, via {n.source}</p>
+      {n.possibleDuplicate && <p className="text-critical">Possible duplicate report. Check nearby requests before verifying.</p>}
       {n.description && <p className="break-words">{n.description}</p>}
       <p className="text-sm">Reporter: {n.reporter?.name || 'not given'} {n.reporter?.phone && <a className="text-brand underline" href={`tel:${n.reporter.phone}`}>{n.reporter.phone}</a>}</p>
-      {n.photo && <a className="text-sm font-bold text-brand underline" href={n.photo} target="_blank" rel="noreferrer">View photo</a>}
+      {n.photo && <Evidence url={n.photo} />}
       {n.category !== 'rescue' && <label className="field">Estimated cost per unit (₹)<input className="input" type="number" min="1" value={cost} onChange={(e) => setCost(e.target.value)} /></label>}
       <div className="flex gap-2">
         <button className="btn btn-primary" onClick={() => act(`/needs/${n.id}/verify`, { body: { approve: true, unitCost: +cost } })}>Verify</button>
@@ -56,16 +75,24 @@ function OrderCard({ n, suppliers }) {
 }
 function ReviewCard({ s }) {
   const act = useAct();
+  const max = s.balance ? s.balance.agreed + s.balance.disputed : s.remaining;
+  const [units, setUnits] = useState(s.balance?.agreed ?? s.remaining);
   const [note, setNote] = useState('');
   return (
     <article className="card space-y-2 !border-critical">
       <h3>{s.code}: {s.need.label} at {s.need.place}</h3>
       <ul className="list-inside list-disc text-critical">{s.proof.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-      <p className="text-sm">Volunteer: {s.volunteerName}. {s.proof.photo && <a className="font-bold text-brand underline" href={s.proof.photo} target="_blank" rel="noreferrer">View photo</a>}</p>
+      <p className="text-sm">Volunteer: {s.volunteerName}. {s.proof.photo && <Evidence url={s.proof.photo} />}</p>
+      {s.balance && <>
+        <p>Volunteer reported {s.counts.driver}. Camp reported {s.counts.camp}.</p>
+        <Balance value={s.balance} />
+        <p className="text-sm">Check the discrepancy with the camp before approving. Unconfirmed units stay open.</p>
+        <label className="field">Units confirmed after review<input className="input" type="number" min="1" max={max} value={units} onChange={e => setUnits(e.target.value)} /></label>
+      </>}
       <label className="field">Reason (public)<input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={!note} onClick={() => act(`/shipments/${s.id}/review`, { body: { approve: true, note } })}>Accept delivery</button>
-        <button className="btn btn-quiet" disabled={!note} onClick={() => act(`/shipments/${s.id}/review`, { body: { approve: false, note } })}>Send back</button>
+        <button className="btn btn-primary" disabled={!note.trim() || !Number.isInteger(+units) || +units < 1 || +units > max} onClick={() => act(`/shipments/${s.id}/review`, { body: { approve: true, units: +units, round: s.round, note } })}>Confirm {units} units</button>
+        <button className="btn btn-quiet" disabled={!note} onClick={() => act(`/shipments/${s.id}/review`, { body: { approve: false, round: s.round, note } })}>Send back</button>
       </div>
     </article>
   );
@@ -85,6 +112,7 @@ function ShipmentRow({ s, children }) {
     <article className="card space-y-2">
       <div className="flex flex-wrap justify-between gap-2"><h3>{s.code}: {s.qty} {s.need.unit}</h3><Status value={s.status} /></div>
       <p className="text-sm text-muted">{s.need.label} to {s.need.place}. From {s.supplierName}{s.cost ? `, ${rupees(s.cost)}` : ''}{s.volunteerName ? `. Carried by ${s.volunteerName}` : ''}.</p>
+      {s.confirmed > 0 && <p>{s.confirmed} confirmed, {s.remaining} remaining.</p>}
       {children}
     </article>
   );
@@ -113,14 +141,18 @@ function NgoView() {
   const flagged = shipments.filter((s) => s.status === 'flagged');
   const orderable = needs.filter((n) => n.verified && Math.min(n.unitCost ? Math.floor((n.raised - n.spent) / n.unitCost) : n.quantity, n.quantity - n.pledged - n.ordered) > 0);
   return (<>
-    {flagged.length > 0 && <Section title="Deliveries to review" count={flagged.length}><div className="grid gap-4 md:grid-cols-2">{flagged.map((s) => <ReviewCard key={s.id} s={s} />)}</div></Section>}
+    {flagged.length > 0 && <Section title="Deliveries to review" count={flagged.length}><div className="grid gap-4 md:grid-cols-2">{flagged.map((s) => <ReviewCard key={s.id + s.round} s={s} />)}</div></Section>}
     <Section title="Reports to verify" count={unverified.length} empty="No reports waiting. New ones appear here instantly."><div className="grid gap-4 md:grid-cols-2">{unverified.map((n) => <VerifyCard key={n.id} n={n} />)}</div></Section>
     <Section title="Ready to order" count={orderable.length} empty="Orders appear here once a need has funding."><div className="grid gap-4 md:grid-cols-2">{orderable.map((n) => <OrderCard key={`${n.id}-${n.ordered}-${n.raised}`} n={n} suppliers={suppliers} />)}</div></Section>
     <Section title="Goods pledged" count={pledges.length} empty="No goods pledges waiting.">
       <div className="grid gap-4 md:grid-cols-2">{pledges.map((p) => <article key={p.id} className="card space-y-2"><h3>{p.qty} {p.need.unit} for {p.need.place}</h3><p className="text-sm">{p.donorName}, {p.contact}</p><button className="btn btn-primary" onClick={() => act(`/pledges/${p.id}/receive`)}>Mark received</button></article>)}</div>
     </Section>
     <Section title="All shipments" count={shipments.length} empty="No shipments yet.">
-      <div className="grid gap-4 md:grid-cols-2">{shipments.map((s) => <ShipmentRow key={s.id} s={s}>{s.status !== 'verified' && <><p className="text-sm">Recipient code: <strong>{s.otp}</strong></p><QrButton s={s} /></>}</ShipmentRow>)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{shipments.map((s) => <ShipmentRow key={s.id} s={s}>{s.status !== 'verified' && <QrButton s={s} />}
+        {['in_transit', 'awaiting_stock'].includes(s.status) && <button className="btn btn-quiet" onClick={() => {
+          if (window.confirm(s.status === 'awaiting_stock' ? 'Are the remaining units physically ready for pickup?' : 'Discard both counts and require a new pickup?'))
+            act(`/shipments/${s.id}/restart`, { body: { round: s.round } });
+        }}>{s.status === 'awaiting_stock' ? 'Release ' + s.remaining + ' units for pickup' : 'Restart handover'}</button>}</ShipmentRow>)}</div>
     </Section>
     {config?.demo && <Section title="SMS intake"><SmsTester /></Section>}
   </>);
@@ -155,7 +187,7 @@ function DeliverForm({ s }) {
     setState({ busy: 'Reading GPS…' });
     const send = async (p) => {
       const form = new FormData();
-      form.set('qr', qr); form.set('otp', otp); form.set('lat', p.coords.latitude); form.set('lng', p.coords.longitude);
+      form.set('round', s.round); form.set('qr', qr); form.set('otp', otp); form.set('lat', p.coords.latitude); form.set('lng', p.coords.longitude);
       if (photo) form.set('photo', photo);
       setState({ busy: 'Sending proof…' });
       try {
@@ -197,7 +229,11 @@ function VolunteerView() {
           <ShipmentRow key={s.id} s={s}>
             <p><strong>Stop {i + 1}.</strong> {s.contact?.name} {s.contact?.phone && <a className="text-brand underline" href={`tel:${s.contact.phone}`}>{s.contact.phone}</a>}</p>
             <a className="btn btn-quiet" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${s.need.lat},${s.need.lng}`}>Directions</a>
-            <DeliverForm s={s} />
+            {s.need.category !== 'rescue' && <CountForm key={s.round} s={s} side="driver" />}
+            {(s.need.category === 'rescue' || s.myCount != null) && <>
+              <p className="text-sm">Ask the camp to open its private report and save its count. Proof submission requires a connection.</p>
+              <DeliverForm key={'proof' + s.round} s={s} />
+            </>}
           </ShipmentRow>
         );
       })}</div>

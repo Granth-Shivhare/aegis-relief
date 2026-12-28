@@ -2,17 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { Link2, Menu, Moon, Siren, Sun, X } from 'lucide-react';
+import { syncCounts } from './handover.js';
 import { api, flushQueue, queued, session, socket } from './api.js';
 import { App, Loading } from './components/ui.jsx';
 import { Lang, useT } from './i18n.js';
 import Home from './pages/Home.jsx';
-import Needs from './pages/Needs.jsx';
-import Report from './pages/Report.jsx';
-import Donate from './pages/Donate.jsx';
-import Track from './pages/Track.jsx';
-import Planner from './pages/Planner.jsx';
-import Login from './pages/Login.jsx';
+const Needs = lazy(() => import('./pages/Needs.jsx'));
+const Report = lazy(() => import('./pages/Report.jsx'));
+const Donate = lazy(() => import('./pages/Donate.jsx'));
+const Track = lazy(() => import('./pages/Track.jsx'));
+const Planner = lazy(() => import('./pages/Planner.jsx'));
+const Login = lazy(() => import('./pages/Login.jsx'));
 const Ledger = lazy(() => import('./pages/Ledger.jsx'));
+const Walkthrough = lazy(() => import('./pages/Walkthrough.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 
 const LINKS = [['/needs', 'Needs map'], ['/report', 'Report a need'], ['/donate', 'Donate'], ['/track', 'Track'], ['/transparency', 'Transparency'], ['/planner', 'Planner']];
@@ -118,15 +120,16 @@ export default function Root() {
   useEffect(() => { localStorage.setItem('rc-lang', lang); document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   useEffect(() => {
-    const sync = () => setUser(session.get()?.user ?? null);
-    const net = () => { setOnline(navigator.onLine); flushQueue(notify); };
+    const sync = () => { setUser(session.get()?.user ?? null); syncCounts(notify); };
+    const net = () => { setOnline(navigator.onLine); flushQueue(notify); syncCounts(notify); };
     const change = (e) => notify(e.message);
     window.addEventListener('rc-session', sync);
     window.addEventListener('online', net);
     window.addEventListener('offline', net);
     socket.on('change', change);
-    flushQueue(notify);
-    return () => { window.removeEventListener('rc-session', sync); window.removeEventListener('online', net); window.removeEventListener('offline', net); socket.off('change', change); };
+    flushQueue(notify); syncCounts(notify);
+    const retry = setInterval(() => syncCounts(notify), 30000);
+    return () => { clearInterval(retry); window.removeEventListener('rc-session', sync); window.removeEventListener('online', net); window.removeEventListener('offline', net); socket.off('change', change); };
   }, [notify]);
   useEffect(() => { if (!config) api('/config').then(setConfig).catch(() => {}); }, [config, online]);
 
@@ -148,6 +151,7 @@ export default function Root() {
               >
                 <Routes location={location}>
                   <Route path="/" element={<Home />} />
+                  <Route path="/walkthrough" element={<Walkthrough />} />
                   <Route path="/needs" element={<Needs />} />
                   <Route path="/report" element={<Report />} />
                   <Route path="/donate" element={<Donate />} />

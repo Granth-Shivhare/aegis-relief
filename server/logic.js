@@ -97,3 +97,15 @@ export function parseSms(body = '') {
   if (!m || !CATEGORIES[m[1].toLowerCase()]) return null;
   return { category: m[1].toLowerCase(), quantity: +m[2], people: +m[3], severity: 3, lat: +m[4], lng: +m[5], description: m[6] };
 }
+
+// Counts describe one handover. Agreement still requires the normal proof checks.
+export function reconcile(total, driver, camp) {
+  if (![total, driver, camp].every(Number.isSafeInteger) || total < 1 ||
+      Math.min(driver, camp) < 0 || Math.max(driver, camp) > total)
+    throw new RangeError('Counts must be whole units within the shipment.');
+  return {
+    agreed: Math.min(driver, camp),
+    disputed: Math.abs(driver - camp),
+    due: total - Math.max(driver, camp),
+  };
+}

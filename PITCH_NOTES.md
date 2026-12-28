@@ -1,31 +1,34 @@
-# Fix these in the deck before presenting
+# SKYVEX ’27 presentation guide
 
-**Claims**
-- Slide 6 says tamper-resistant **blockchain**, but slide 5's stack has none. Add "SHA-256 hash-chain ledger, optional
-  Solidity anchor (testnet)" to slide 5. Do not say every donation is "on the blockchain".
-- Slide 8 lists smart contracts, GPS and blockchain as future scope. GPS verification and a basic anchor contract are
-  now in the build, so move them out of "future".
-- Slide 2, Dominica: the source says **about one third** of pharmaceutical supplies had to be dumped, covering Tropical
-  Storm Erika and Hurricane Maria respectively. Replace "1/3 +" with "about 1/3" and cite:
-  IFRC disaster law report, https://disasterlaw.ifrc.org/sites/default/files/media/disaster_law/2022-09/Dominica%20IDRL_full%20report.pdf
-- Slide 2, GAO: 28% is correct **as of July 2022**, of $11.9 billion allocated for housing. Add the date and
-  "GAO-23-105295": https://www.gao.gov/products/GAO-23-105295
+**Digital Trust, Finance & Governance**
+How can NGOs verify how much aid a camp received when its count differs from the volunteer’s?
 
-**Spelling**
-| Slide | Now | Should be |
-|---|---|---|
-| 2 | Temperory | Temporary |
-| 2 | medical suppliers | medical supplies |
-| 4 | requirments | requirements |
-| 4 | NEEDS VALIDATE | NEEDS VALIDATED |
-| 4 | intelligenlty matched | intelligently matches |
-| 5 | Experss.js | Express.js |
-| 5 | MonogDB Atlas | MongoDB Atlas |
-| 5 | cloundinary | Cloudinary |
-| 5 | TRUSTED & TRANSPARENT AND DISTRIBUTION | TRUSTED & TRANSPARENT DISTRIBUTION |
-| 10 | LINKEDLN | LINKEDIN |
+## One-minute demo
 
-**Also**
-- Slide 5 lists Recharts, Framer Motion, React Router and Leaflet: all are used. Cloudinary, Razorpay and MongoDB are
-  wired in but switch on only with keys.
-- Slide 7 shows the old prototype ("any password"). Replace with screenshots of this build.
+1. Open /walkthrough. Ten food kits cost ₹5,000. The volunteer reports eight and the camp reports seven. Would you close the request?
+2. Point out the seven agreed units, one disputed kit and two missing kits. Move either slider to demonstrate that agreement on eight still leaves two due.
+3. Reset the example. Accept only seven. Three remain open and the donor has spent ₹5,000. The simulation uses the same count calculation as the server.
+4. Show the actual NGO review and donor receipt on slide 4. Explain that the server blocks automatic completion even if all four evidence checks pass.
+5. For a live handover, follow the README. The online base demo may still show the original workflow. Use the local build for two-sided counts.
+
+## Likely objections, in priority order
+
+**Originality.** A waybill already records discrepancies. Our contribution is to keep a disputed quantity open, collect separate counts across a network interruption and show a donor only the quantity confirmed after review.
+
+**Trust.** A private report code establishes access, not identity. A photo or GPS reading can be wrong. Collusion remains possible. The NGO can request a new attempt, and a field supervisor should spot-check deliveries.
+
+**Feasibility.** The automated suite checks full and partial deliveries, replay handling and the 500 m threshold. The separate Chrome test disconnects two browser sessions and verifies the donor view. These exercises use synthetic records.
+
+**Adoption.** Interview an NGO coordinator about their latest disputed receipt. Ask how they identify shortages, who authorizes a correction and what information a sponsor actually needs. The proposed sponsor licence has no confirmed buyers.
+
+## Pilot protocol
+
+Recruit five volunteers. Each tries two comparable sets of ten fictional handovers. Alternate the starting method between chat plus spreadsheet and ReliefChain. For each set use four full deliveries, two matching short counts, two conflicting counts, one duplicate upload and one location anomaly. Include a connectivity interruption in both sets. Never use real beneficiary data.
+
+Record participant alias, method, case, expected credit, actual credit, false closure, extra units counted and elapsed seconds. Compare raw error counts and median seconds per decision. Report failures and sample size. These are proposed measures only.
+
+## Finale
+
+Check the assigned problem and permitted prior work before coding. If compatible, prototype a transfer between two camps using available surplus, with a reservation to prevent double assignment. Demonstrate failed transfer recovery and confirm receipt on both sides.
+
+[Event listing](https://unstop.com/hackathons/skyvex26-technocrats-institute-of-technology-1839159) · [Kerala coordination minutes, page 3](https://sphereindiablog.files.wordpress.com/2018/12/25_08_2018-alappuzha-iag-meeting_minutes1.pdf#page=3) · [Logistics Cluster waybill guidance](https://log.logcluster.org/en/standard-documentation)

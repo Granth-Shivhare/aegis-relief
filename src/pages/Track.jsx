@@ -1,3 +1,4 @@
+import { CountForm } from '../components/Handover.jsx';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLive } from '../api.js';
@@ -47,7 +48,7 @@ export default function Track() {
               <Journey status={it.need.status} />
               <Meter value={it.need.delivered} max={it.need.quantity} label="Delivered" />
               <p className="text-sm">{it.need.delivered} of {it.need.quantity} {it.need.unit} delivered</p>
-              {it.shipments.map((s) => <p key={s.code} className="flex flex-wrap items-center gap-2 text-sm"><Status value={s.status} />{s.code}, {s.qty} units{s.status === 'verified' && s.distance != null ? `, confirmed ${s.distance} m from the drop point` : ''}</p>)}
+              {it.shipments.map((s) => <p key={s.code} className="flex flex-wrap items-center gap-2 text-sm"><Status value={s.status} />{s.code}, {s.qty - s.remaining} / {s.qty} {t('confirmed')}{s.status === 'verified' && s.distance != null ? `, confirmed ${s.distance} m from the drop point` : ''}</p>)}
             </div>
           ))}
         </>)}
@@ -57,8 +58,9 @@ export default function Track() {
             {fresh.need.status === 'rejected' ? <p className="text-critical">{t('An NGO reviewed this report and could not verify it.')}</p> : <Journey status={fresh.need.status} />}
             {fresh.shipments.map((s) => (
               <div key={s.code} className="rounded-xl bg-tint p-3">
-                <p className="flex flex-wrap items-center gap-2"><Status value={s.status} />{s.code}, {s.qty} units</p>
-                {s.otp && <p className="mt-2">{t('Delivery code:')} <strong className="font-display text-2xl tracking-widest">{s.otp}</strong><br /><span className="text-sm">{t('Tell the volunteer only after you receive the supplies.')}</span></p>}
+                <p className="flex flex-wrap items-center gap-2"><Status value={s.status} />{s.code}, {s.qty - s.remaining} / {s.qty} {t('confirmed')}</p>
+                {s.token && fresh.need.category !== 'rescue' && <CountForm key={s.round} s={s} side="camp" />}
+                {s.otp && (s.myCount != null || fresh.need.category === 'rescue') && <p className="mt-2">{t('Delivery code:')} <strong className="font-display text-2xl tracking-widest">{s.otp}</strong><br /><span className="text-sm">{t('Tell the volunteer only after you receive the supplies.')}</span></p>}
               </div>
             ))}
           </div>

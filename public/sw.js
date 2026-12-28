@@ -1,12 +1,24 @@
-// Keeps the app opening without a network. API data is never cached, so nothing stale looks live.
-const CACHE = 'reliefchain-v1';
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.add('/'))); self.skipWaiting(); });
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))));
-self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || /^\/(api|uploads|socket\.io)/.test(url.pathname)) return;
-  e.respondWith(fetch(e.request).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
-    return res;
-  }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('/'))));
+const CACHE = 'reliefchain-dev-shell';
+const SHELL = ['/'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('reliefchain-') && key !== CACHE) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin ||
+      /^\/(api|uploads|socket\.io)/.test(url.pathname)) return;
+  // Never cache URLs containing private tracking codes, credentials or API data.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(() => caches.match('/')));
+  } else if (SHELL.includes(url.pathname)) {
+    event.respondWith(caches.match(url.pathname).then(hit => hit || fetch(event.request)));
+  }
 });

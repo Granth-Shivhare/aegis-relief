@@ -21,9 +21,9 @@ export function verifyChain(chain, donations = []) {
     prev = e.hash;
   }
   // Cross-check the database against the chain, so editing a donation row is caught too.
-  const recorded = new Map(chain.filter((e) => e.type === 'DONATION').map((e) => [e.data.code, e.data.amount]));
-  const bad = donations.find((d) => recorded.get(d.code) !== d.amount);
-  if (bad) return { ok: false, brokenAt: null, reason: `Donation ${bad.code} no longer matches its ledger entry.`, length: chain.length };
+  const recorded = new Map(chain.filter((e) => e.type === 'DONATION').map((e) => [e.data.reference ?? e.data.code, e.data.amount]));
+  const bad = donations.find((d) => (recorded.get(d.id) ?? recorded.get(d.code)) !== d.amount);
+  if (bad) return { ok: false, brokenAt: null, reason: 'A donation no longer matches its ledger entry.', length: chain.length };
   if (recorded.size !== donations.length)
     return { ok: false, brokenAt: null, reason: 'A donation on the ledger is missing from the database.', length: chain.length };
   return { ok: true, length: chain.length, head: prev };

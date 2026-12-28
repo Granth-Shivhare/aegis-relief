@@ -1,25 +1,21 @@
-# AegisRelief Architecture
+# ReliefChain architecture
 
-## System Flow
+React screens in `src/` use the Express API in `server/app.js`. Socket.IO signals changes and clients reload the relevant view. The backend uses one in-memory instance with a JSON-file store by default or optional MongoDB persistence. It does not support multiple writers or transaction-safe settlement.
 
-```text
-Needs Reported ─▶ Needs Validated ─▶ Funds / Supplies Contributed
-      ─▶ Donations Matched ─▶ Resources Procured ─▶ Impact Verified (QR + Evidence)
-```
+## Shipment lifecycle
 
-## Layers
+The NGO orders funded units once. Supplier dispatch or a received goods pledge makes the shipment available for pickup. The assigned volunteer and the holder of the private need reference enter counts separately. Rescue bypasses the goods count and procurement steps.
 
-1. **Presentation Layer (`client/`)**
-   - React + Vite + Tailwind CSS
-   - Role-based dashboards: Admin, Donor, NGO, Supplier, Volunteer
-   - Live disaster map (OpenStreetMap + Leaflet) and analytics (Recharts)
+Each handover has a round number. Its first count per side is immutable. A repeated identical write returns success during that round. A conflicting write or stale round fails. A restart rotates the camp token and recipient code. If a participant loses access, the NGO can reset the handover after checking with the camp.
 
-2. **API & Real-Time Layer (`server/`)**
-   - Express REST API + Socket.IO WebSockets
-   - JWT authentication + bcryptjs password hashing
-   - Donation Management Engine (resource matching, tracking, requirement management)
+The shared rule in `server/logic.js` takes the smaller count as agreed, the absolute difference as disputed and the remaining quantity less the larger count as due. These are proposed quantities until review. A wrong QR stops submission. Missing or repeated photo evidence, a wrong code, distance over 500 rounded metres, disagreement or a partial delivery triggers NGO review. The reviewer may accept a positive quantity up to the higher count with a public reason or reject the attempt. Zero accepted requires another attempt.
 
-3. **Data & Verification Layer**
-   - MongoDB Atlas for structured campaign, user, requirement, and donation records
-   - Cloudinary + Multer for delivery photo/document evidence
-   - QR generation and scanning for last-mile delivery verification
+Only accepted units increment the need. A partial acceptance moves the shipment to `awaiting_stock`. The NGO releases the balance after checking stock. The same order stays funded. The system has no replacement purchase or insurance workflow.
+
+## Offline and privacy boundaries
+
+The production worker caches application files. It excludes API data, upload paths and private tracking URLs. Open each handover online first. The browser stores pending counts locally, including a one-attempt camp token where needed. Keep devices private. Counts retry on reconnection and periodically while the app is open. Photos, location and final proof require connectivity. The separate offline report queue can contain personal details. Clear shared devices after synchronization.
+
+NGO and admin sessions can retrieve locally stored evidence. Cloud hosting requires its own access controls. The demo accounts are public and must only use fictional records. Real pilots need organization isolation, identity checks, a retention policy and permission to collect evidence.
+
+Public donation events use an independent reference. Older exports hide names and tracking codes while server verification uses the original records. Historic copies already shared cannot be recalled. The SHA-256 audit chain detects inconsistencies in stored history. Optional external anchoring does not establish what happened at a physical location.
