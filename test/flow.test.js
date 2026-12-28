@@ -255,3 +255,42 @@ test('delivery evidence limits at 499, 500 and 501 m, missing photo, incorrect c
     assert.equal(response.status === 400 ? 'rejected' : response.data.status, expected, label);
   }
 });
+
+test('18 demo exercises have separate teams and preserve stock across pickup, receipt and cancellation', async () => {
+  const regions = (await api('/api/regions')).data;
+  assert.equal(regions.length, 18);
+  assert.equal(regions.reduce((s,r)=>s+r.count,0),54);
+  const region = async () => (await api('/api/regions/bhopal')).data;
+  const start = await region();
+  const [first,second] = start.team.filter(u=>u.role==='volunteer');
+  for (const u of start.team) {
+    const result = await api('/api/auth/login',{body:{email:u.email,password:'demo1234'}});
+    assert.equal(result.status,200);
+    tokens[u.id]=result.data.token;
+  }
+  const ngo = start.team.find(u=>u.role==='ngo').id;
+  assert.deepEqual(start.proposals.map(m=>m.qty),[60,20]);
+  const send = (role,action,body) => api('/api/regions/bhopal/moves',{role,body:{action,...body}});
+  const order = {...start.proposals[0],volunteerId:first.id};
+  assert.equal((await send('donor','reserve',order)).status,403);
+  const results = await Promise.all([send(ngo,'reserve',order),send(ngo,'reserve',order)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const id = results.find(r=>r.status===200).data.id;
+  assert.equal((await send(second.id,'pickup',{id})).status,403);
+  assert.equal((await send(first.id,'pickup',{id})).status,200);
+  assert.equal((await send(first.id,'receive',{id,qty:60})).status,403);
+  assert.equal((await send(ngo,'receive',{id,qty:59})).status,409);
+  assert.equal((await send(ngo,'receive',{id,qty:60})).status,200);
+  assert.equal((await send(ngo,'receive',{id,qty:60})).status,409);
+  const afterMove = await region();
+  assert.deepEqual(afterMove.camps.map(c=>c.stock),[120,150,100]);
+  assert.equal(afterMove.totals.transferred,60);
+  assert.equal(afterMove.totals.spent,start.totals.spent);
+  const next = {...afterMove.proposals[0],volunteerId:second.id};
+  const reserve = async () => (await send(ngo,'reserve',next)).data.id;
+  assert.equal((await send(ngo,'cancel',{id:await reserve()})).status,200);
+  const retry = await reserve();
+  await send(second.id,'pickup',{id:retry});
+  assert.equal((await send(ngo,'return',{id:retry})).status,200);
+  assert.deepEqual((await region()).inventory,afterMove.inventory);
+});

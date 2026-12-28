@@ -2,6 +2,11 @@ import { createContext, useContext } from 'react';
 
 // Public-facing screens in English and Hindi. English text is the key.
 const hi = {
+  'Watch 60s tour': 'एक मिनट का डेमो देखें',
+  'Exercises': 'अभ्यास',
+  'Apply suggestion': 'सुझाव लागू करें',
+  'Run a flood simulation': 'बाढ़ का अभ्यास करें',
+  'Training mode · fictional campaigns': 'अभ्यास के लिए काल्पनिक अभियान',
   'Donors choose a need or fund urgent gaps.': 'दाता कोई ज़रूरत चुनें या अत्यावश्यक कमी पूरी करें।',
   'Compare both counts and review delivery evidence.': 'दोनों गिनतियाँ मिलाएँ और डिलीवरी के प्रमाण जाँचें।',
   'Retry': 'फिर कोशिश करें',

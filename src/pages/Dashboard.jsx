@@ -81,7 +81,10 @@ function ReviewCard({ s }) {
   return (
     <article className="card space-y-2 !border-critical">
       <h3>{s.code}: {s.need.label} at {s.need.place}</h3>
-      <ul className="list-inside list-disc text-critical">{s.proof.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+      {s.proof.simulated && <span className="chip">Training case</span>}
+      <p className="font-bold">Review priority {s.risk.score}/100</p>
+      <ul className="list-inside list-disc text-critical">{s.risk.factors.map(f => <li key={f.reason}>+{f.weight} {f.reason}</li>)}</ul>
+      <p className="text-sm text-muted">Rule weights help sort cases. They do not estimate fraud probability.</p>
       <p className="text-sm">Volunteer: {s.volunteerName}. {s.proof.photo && <Evidence url={s.proof.photo} />}</p>
       {s.balance && <>
         <p>Volunteer reported {s.counts.driver}. Camp reported {s.counts.camp}.</p>
@@ -132,13 +135,13 @@ function SmsTester() {
 
 function NgoView() {
   const act = useAct();
-  const { config } = useApp();
-  const needs = useLive('/needs').data ?? [];
-  const shipments = useLive('/shipments').data ?? [];
-  const suppliers = useLive('/suppliers').data ?? [];
-  const pledges = useLive('/pledges').data ?? [];
+  const { config, user } = useApp();
+  const needs = (useLive('/needs').data ?? []).filter(n=>!user.region || n.campaignId===user.region);
+  const shipments = (useLive('/shipments').data ?? []).filter(s=>!user.region || s.need.campaignId===user.region);
+  const suppliers = (useLive('/suppliers').data ?? []).filter(s=>!user.region || user.region===s.region);
+  const pledges = (useLive('/pledges').data ?? []).filter(p=>!user.region || p.need.campaignId===user.region);
   const unverified = needs.filter((n) => n.status === 'reported');
-  const flagged = shipments.filter((s) => s.status === 'flagged');
+  const flagged = shipments.filter((s) => s.status === 'flagged').sort((a,b)=>b.risk.score-a.risk.score);
   const orderable = needs.filter((n) => n.verified && Math.min(n.unitCost ? Math.floor((n.raised - n.spent) / n.unitCost) : n.quantity, n.quantity - n.pledged - n.ordered) > 0);
   return (<>
     {flagged.length > 0 && <Section title="Deliveries to review" count={flagged.length}><div className="grid gap-4 md:grid-cols-2">{flagged.map((s) => <ReviewCard key={s.id + s.round} s={s} />)}</div></Section>}
@@ -161,7 +164,8 @@ function NgoView() {
 /* ---------- supplier ---------- */
 function SupplierView() {
   const act = useAct();
-  const shipments = useLive('/shipments').data ?? [];
+  const { user:viewer } = useApp();
+  const shipments = (useLive('/shipments').data ?? []).filter(s=>!viewer.region || s.need.campaignId===viewer.region);
   return (
     <Section title="Your orders" count={shipments.length} empty="Orders from NGOs will appear here.">
       <div className="grid gap-4 md:grid-cols-2">{shipments.map((s) => (
@@ -212,7 +216,8 @@ function DeliverForm({ s }) {
 }
 function VolunteerView() {
   const act = useAct();
-  const shipments = useLive('/shipments').data ?? [];
+  const { user:viewer } = useApp();
+  const shipments = (useLive('/shipments').data ?? []).filter(s=>!viewer.region || s.need.campaignId===viewer.region);
   const [here, setHere] = useState(null);
   const available = shipments.filter((s) => s.status === 'dispatched');
   const mine = shipments.filter((s) => s.status === 'in_transit');
@@ -220,6 +225,7 @@ function VolunteerView() {
   const ordered = stops.length ? routeOrder(here ?? stops[0], stops) : [];
   const done = shipments.filter((s) => ['verified', 'flagged'].includes(s.status));
   return (<>
+    <p className="card mb-5"><strong>Delivery history</strong> · {done.filter(s=>s.status==='verified').length} verified · {mine.length} in transit · {done.filter(s=>s.status==='flagged').length} under review. A review does not imply fault.</p>
     <Section title="Your route" count={mine.length} empty="Pick up a delivery below to start.">
       <button className="btn btn-quiet mb-3" onClick={() => navigator.geolocation.getCurrentPosition((p) => setHere({ lat: p.coords.latitude, lng: p.coords.longitude }))}>Order stops from where I am</button>
       <MapView height="18rem" points={ordered} route={here ? [here, ...ordered] : ordered} popup={(p) => p.place} />
@@ -270,6 +276,7 @@ export default function Dashboard() {
   const title = { admin: 'Admin desk', ngo: 'NGO desk', supplier: 'Supplier desk', volunteer: 'Volunteer desk', donor: 'Donor desk' }[user.role];
   return (
     <Page key={user.id} title={title} intro={`Signed in as ${user.name}. This page updates live.`} actions={<button className="btn btn-quiet" onClick={() => session.set(null)}>Sign out</button>}>
+      {user.region && <Link className="btn btn-primary mb-5" to={'/operations/'+user.region+'?team=1'}>Open regional transfers</Link>}
       {user.role === 'admin' && <><Approvals /><p className="card mb-8">The tamper demonstration is on the <Link className="font-bold text-brand underline" to="/transparency">Transparency page</Link>.</p><NgoView /></>}
       {user.role === 'ngo' && <NgoView />}
       {user.role === 'supplier' && <SupplierView />}

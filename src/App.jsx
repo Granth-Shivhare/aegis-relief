@@ -14,12 +14,14 @@ const Track = lazy(() => import('./pages/Track.jsx'));
 const Planner = lazy(() => import('./pages/Planner.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Ledger = lazy(() => import('./pages/Ledger.jsx'));
+const Practice = lazy(() => import('./pages/Practice.jsx'));
+const Operations = lazy(() => import('./pages/Operations.jsx'));
 const Walkthrough = lazy(() => import('./pages/Walkthrough.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 
 const LINKS = [['/needs', 'Needs map'], ['/report', 'Report a need'], ['/donate', 'Donate'], ['/track', 'Track'], ['/transparency', 'Transparency'], ['/planner', 'Planner']];
 
-function Header({ user, lang, setLang }) {
+function Header({ demo, user, lang, setLang }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
@@ -32,7 +34,7 @@ function Header({ user, lang, setLang }) {
     localStorage.setItem('rc-theme', next);
     setTheme(next);
   };
-  const links = [...LINKS, user ? ['/dashboard', 'Dashboard'] : ['/login', 'Sign in']];
+  const links = [...LINKS, ...(demo ? [["/operations","Exercises"]] : []), user ? ['/dashboard', 'Dashboard'] : ['/login', 'Sign in']];
   const item = ({ isActive }) => `relative rounded-lg px-3 py-2 font-bold transition-colors ${isActive ? 'text-brand' : 'text-muted hover:text-ink'}`;
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 32, restDelta: 0.001 });
@@ -43,7 +45,7 @@ function Header({ user, lang, setLang }) {
         <Link to="/" className="mr-auto flex items-center gap-2 font-display text-xl font-bold transition-transform hover:scale-[1.02]">
           <span className="grid size-9 place-items-center rounded-lg bg-brand text-on-brand shadow-sm"><Link2 size={20} aria-hidden /></span>ReliefChain
         </Link>
-        <nav className="hidden items-center gap-0.5 text-sm lg:flex" aria-label="Main">
+        <nav className="hidden items-center gap-0.5 text-sm xl:flex" aria-label="Main">
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} className={item}>
               {({ isActive }) => (
@@ -63,11 +65,11 @@ function Header({ user, lang, setLang }) {
         </nav>
         <button className="btn btn-quiet !min-h-10 !px-3" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} aria-label="Change language">{lang === 'en' ? 'हि' : 'EN'}</button>
         <motion.button whileTap={{ rotate: 180, scale: 0.9 }} transition={{ duration: 0.25 }} className="btn btn-quiet !min-h-10 !px-3" onClick={toggle} aria-label="Switch light or dark theme">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</motion.button>
-        <button className="btn btn-quiet !min-h-10 !px-3 lg:!hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">{open ? <X size={18} /> : <Menu size={18} />}</button>
+        <button className="btn btn-quiet !min-h-10 !px-3 xl:!hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">{open ? <X size={18} /> : <Menu size={18} />}</button>
       </div>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.nav aria-label="Main" initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden border-t border-line lg:hidden">
+          <motion.nav aria-label="Main" initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden border-t border-line xl:hidden">
             <div className="grid gap-1 p-3">{links.map(([to, label]) => <NavLink key={to} to={to} className={item}>{t(label)}</NavLink>)}</div>
           </motion.nav>
         )}
@@ -136,7 +138,7 @@ export default function Root() {
   return (
     <Lang.Provider value={lang}>
       <App.Provider value={{ config, user, notify }}>
-        <Header user={user} lang={lang} setLang={setLang} />
+        <Header demo={config?.demo} user={user} lang={lang} setLang={setLang} />
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:font-bold focus:text-on-brand">{lang === 'hi' ? 'मुख्य सामग्री पर जाएँ' : 'Skip to main content'}</a>
         {!online && <p className="bg-high px-4 py-2 text-center font-bold text-surface">{lang === 'hi' ? 'आप ऑफ़लाइन हैं। रिपोर्ट इस डिवाइस पर सहेजी गई हैं और नेटवर्क आने पर भेज दी जाएँगी' : 'You are offline. Reports are saved on this device and sent when the network returns'}{queued().length ? ` (${queued().length})` : ''}.</p>}
         <main id="main-content" className="min-h-[70vh]">
@@ -151,6 +153,8 @@ export default function Root() {
               >
                 <Routes location={location}>
                   <Route path="/" element={<Home />} />
+                  <Route path="/practice" element={<Practice />} />
+                  <Route path="/operations/:id?" element={<Operations />} />
                   <Route path="/walkthrough" element={<Walkthrough />} />
                   <Route path="/needs" element={<Needs />} />
                   <Route path="/report" element={<Report />} />

@@ -12,6 +12,7 @@ const TITLES = {
 
 function detail(e, categories) {
   const d = e.data;
+  if (e.type.startsWith('TRANSFER_')) return d.region+' · '+d.qty+' kits';
   if (e.type === 'DONATION') return rupees(d.amount);
   if (e.type === 'MATCHED') return rupees(d.amount);
   if (e.type === 'NEED_REPORTED') return `${categories?.[d.category]?.label}, ${d.people} people, via ${d.source}`;
@@ -41,7 +42,7 @@ export default function Chain({ entries, brokenAt }) {
             <div className="flex flex-wrap justify-between gap-x-3">
               <strong className="flex items-center gap-2">
                 <span className={`pulse-dot ${broken ? 'text-critical pulse-critical' : 'text-low'}`} aria-hidden />
-                {t(TITLES[e.type] ?? e.type)}
+                {t(TITLES[e.type] ?? e.type.replaceAll('_',' ').toLowerCase())}
               </strong>
               <span className="text-sm text-muted">#{e.index}, {ago(e.ts)}</span>
             </div>

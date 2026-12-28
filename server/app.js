@@ -1,3 +1,5 @@
+import { installRegions } from './regions.js';
+import { reviewRisk } from './operations.js';
 import express from 'express';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
@@ -15,7 +17,7 @@ import { createStore } from './store.js';
 import { createEntry, verifyChain, sha256 } from './ledger.js';
 import { liveAlerts } from './feeds.js';
 import { anchorHead, anchorEnabled } from './anchor.js';
-import { seedDemo, DEMO_PASSWORD } from './seed.js';
+import { seedDemo, seedRegions, DEMO_PASSWORD } from './seed.js';
 import * as L from './logic.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -110,6 +112,8 @@ export async function createApp(env = process.env) {
     }
   }
 
+  if (demo) seedRegions({ store, addNeed, donate, log });
+
   /* ---------- views (what each audience may see) ---------- */
   const publicNeed = (n, exact = false) => {
     const { score, parts } = L.priority(n);
@@ -137,7 +141,7 @@ export async function createApp(env = process.env) {
       ...rest, need: { ...publicNeed(n, staff || assigned), ...(!staff ? { photo: undefined } : {}) },
       remaining: remaining(s), round: s.round ?? 1,
       ...(assigned && !staff ? { myCount: counts?.driver } : {}),
-      ...(staff ? { counts, balance: balance(s) } : {}),
+      ...(staff ? { counts, risk: reviewRisk(proof), balance: balance(s) } : {}),
       supplierName: store.get('users', s.supplierId)?.name ?? (s.fromPledge ? 'donated goods' : 'direct rescue dispatch'),
       volunteerName: store.get('users', s.volunteerId)?.name ?? null,
       ...(staff ? { proof, contact: n.reporter } : {}),
@@ -184,7 +188,8 @@ export async function createApp(env = process.env) {
   const userFrom = (req) => {
     try {
       const { sub } = jwt.verify((req.headers.authorization ?? '').replace('Bearer ', ''), secret);
-      return store.get('users', sub);
+      const user = store.get('users', sub);
+      return !demo && user?.demo ? null : user;
     } catch { return null; }
   };
   const auth = (...roles) => (req, res, next) => {
@@ -217,7 +222,7 @@ export async function createApp(env = process.env) {
   }, express.static(uploads, { fallthrough: false }));
 
   /* ---------- auth ---------- */
-  const session = (u) => ({ token: jwt.sign({ sub: u.id }, secret, { expiresIn: '12h' }), user: { id: u.id, name: u.name, role: u.role, email: u.email } });
+  const session = (u) => ({ token: jwt.sign({ sub: u.id }, secret, { expiresIn: '12h' }), user: { id: u.id, name: u.name, role: u.role, email: u.email, region: u.region } });
 
   app.post('/api/auth/register', limit('register', 10), (req, res) => {
     const email = clean(req.body.email, 120).toLowerCase();
@@ -237,10 +242,12 @@ export async function createApp(env = process.env) {
 
   app.post('/api/auth/login', limit('login', 100), (req, res) => {
     const u = db.users.find((x) => x.email === clean(req.body.email, 120).toLowerCase());
-    if (!u || !bcrypt.compareSync(String(req.body.password ?? ''), u.passHash)) fail(401, 'Email or password is wrong.');
+    if (!u || (!demo && u.demo) || !bcrypt.compareSync(String(req.body.password ?? ''), u.passHash)) fail(401, 'Email or password is wrong.');
     if (!u.approved) fail(403, 'Your account is waiting for admin approval.');
     res.json(session(u));
   });
+
+  if (demo) installRegions({ app, store, auth, log, changed, fail, limit });
 
   /* ---------- public data ---------- */
   app.get('/api/config', (req, res) => res.json({
@@ -418,6 +425,39 @@ export async function createApp(env = process.env) {
     return s;
   };
 
+  // Give every regional team one funded order, without resetting existing demos.
+  if (demo) for (const region of db.regions) {
+    const n = store.get('needs',region.camps[0].needId);
+    const supplier = db.users.find(u=>u.demo && u.role === 'supplier' && u.region === region.id);
+    if (!n?.sampleCamp || n.ordered || !supplier) continue;
+    const qty = Math.floor(n.raised / n.unitCost);
+    if (!qty) continue;
+    n.ordered = qty;
+    n.spent = qty*n.unitCost;
+    store.put('needs',n);
+    const index = db.regions.indexOf(region);
+    const ready = index % 2 === 0;
+    const shipment = newShipment(n,qty,{cost:n.spent,supplierId:supplier.id,status:ready?'dispatched':'ordered'});
+    if (ready) log('DISPATCHED',{shipment:shipment.code, by:supplier.name});
+    if (ready && index >= 6) {
+      const volunteer = db.users.find(u=>u.demo && u.region===region.id && u.role==='volunteer');
+      const flagged = index % 4 === 2;
+      const problems = flagged ? ['Volunteer and camp counts differ', 'No photo'] : [];
+      const counts = {driver:qty, camp:flagged?qty-2:qty};
+      Object.assign(shipment,{ status:flagged?'flagged':'verified', round:1, volunteerId:volunteer.id,
+        counts, proof:{ problems, distance:35, at:Date.now(), simulated:true }, sample:true });
+      if (!flagged) {
+        shipment.confirmed=qty;
+        shipment.deliveredAt=Date.now();
+        n.delivered=qty;
+        store.put('needs',n);
+      }
+      store.put('shipments',shipment);
+      log('PICKED_UP',{shipment:shipment.code,by:volunteer.name});
+      log(flagged?'DELIVERY_FLAGGED':'DELIVERY_VERIFIED',{shipment:shipment.code,need:n.id,problems,distance:35,counts,sample:true});
+    }
+  }
+
   app.post('/api/pledges/:id/receive', auth('ngo', 'admin'), (req, res) => {
     const p = store.get('pledges', req.params.id) ?? fail(404, 'Pledge not found.');
     if (p.received) fail(409, 'Already received.');
@@ -431,7 +471,7 @@ export async function createApp(env = process.env) {
     res.json({ ok: true });
   });
 
-  app.get('/api/suppliers', auth('ngo', 'admin'), (req, res) => res.json(db.users.filter((u) => u.role === 'supplier' && u.approved).map((u) => ({ id: u.id, name: u.name }))));
+  app.get('/api/suppliers', auth('ngo', 'admin'), (req, res) => res.json(db.users.filter((u) => u.role === 'supplier' && u.approved).map((u) => ({ id: u.id, name: u.name, region:u.region }))));
 
   app.post('/api/shipments', auth('ngo', 'admin'), (req, res) => {
     const n = store.get('needs', req.body.needId) ?? fail(404, 'Need not found.');

@@ -19,3 +19,9 @@ The production worker caches application files. It excludes API data, upload pat
 NGO and admin sessions can retrieve locally stored evidence. Cloud hosting requires its own access controls. The demo accounts are public and must only use fictional records. Real pilots need organization isolation, identity checks, a retention policy and permission to collect evidence.
 
 Public donation events use an independent reference. Older exports hide names and tracking codes while server verification uses the original records. Historic copies already shared cannot be recalled. The SHA-256 audit chain detects inconsistencies in stored history. Optional external anchoring does not establish what happened at a physical location.
+
+## Regional exercises
+
+In demo mode, the server seeds one record per exercise in the regions collection. Inventory units are food kits. A pending transfer reduces available surplus at its origin and covers part of the requested gap at its destination. The database stock changes only after the assigned volunteer picks up and the NGO confirms an exact receipt. A returned or cancelled transfer releases both holds. Updates use synchronous validation and a single regional document on the single-instance server. Multi-process writes would require atomic conditional updates. Transfer events also appear on the public ledger.
+
+The sandbox uses the same planning rule with independent, fixed initial values. Only the shared register requires an approved role. Public demo roles and seeded report codes are intentionally switchable for a presentation. Never enter private records on the shared demo. Demo mode must stay separate from any production database.

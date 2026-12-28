@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 
-const NAMES = ['users', 'campaigns', 'needs', 'donations', 'pledges', 'shipments', 'ledger'];
+const NAMES = ['users', 'campaigns', 'needs', 'donations', 'pledges', 'shipments', 'regions', 'ledger'];
 
 export async function createStore({ dir, mongoUri }) {
   const db = Object.fromEntries(NAMES.map((n) => [n, []]));

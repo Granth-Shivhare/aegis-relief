@@ -27,8 +27,12 @@ Recruit five volunteers. Each tries two comparable sets of ten fictional handove
 
 Record participant alias, method, case, expected credit, actual credit, false closure, extra units counted and elapsed seconds. Compare raw error counts and median seconds per decision. Report failures and sample size. These are proposed measures only.
 
+## Second demonstration
+
+Open /operations. Change the depot stock and block the school road. Compare the projected shortage with the open-road case. Explain that an estimate of ₹40,000 represents 80 kits at ₹500 each before transport, not measured savings. Under Team & transfers, reserve 60 kits and switch to the assigned volunteer for pickup. Show how a receipt for 58 leaves the transfer unresolved. Confirm 60 only after a recount. Open the sponsor report and export the CSV.
+
 ## Finale
 
-Check the assigned problem and permitted prior work before coding. If compatible, prototype a transfer between two camps using available surplus, with a reservation to prevent double assignment. Demonstrate failed transfer recovery and confirm receipt on both sides.
+Check the assigned problem and rules before coding. A possible extension is to support partial receipts between two organizations, including separate receiving staff and an escalation path if a truck cannot return. The current inter-camp workflow requires an exact receipt or physical return. The donation workflow already supports partial deliveries.
 
 [Event listing](https://unstop.com/hackathons/skyvex26-technocrats-institute-of-technology-1839159) · [Kerala coordination minutes, page 3](https://sphereindiablog.files.wordpress.com/2018/12/25_08_2018-alappuzha-iag-meeting_minutes1.pdf#page=3) · [Logistics Cluster waybill guidance](https://log.logcluster.org/en/standard-documentation)

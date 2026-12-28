@@ -1,3 +1,4 @@
+import { suggestReport } from '../../server/operations.js';
 import { CATEGORIES, VULNERABLE } from '../../server/logic.js';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -16,6 +17,7 @@ export default function Report() {
   const [params] = useSearchParams();
   const sos = params.get('sos') === '1';
   const [form, setForm] = useState(blank);
+  const suggestion = suggestReport(form.description);
   const [spot, setSpot] = useState(null);
   const [photo, setPhoto] = useState(null);
   const [state, setState] = useState({});
@@ -108,6 +110,9 @@ export default function Report() {
               ))}
             </div>
           </fieldset>
+          {!sos && Object.keys(suggestion).length>0 && <button type="button" className="btn btn-quiet" onClick={()=>setForm({...form,...suggestion})}>
+            {t('Apply suggestion')} · {[suggestion.category && t(CATEGORIES[suggestion.category].label),suggestion.people && suggestion.people+' '+t('people')].filter(Boolean).join(' · ')}
+          </button>}
           <label className="field">{t('Details')}<textarea className="input" rows="3" maxLength="500" value={form.description} onChange={set('description')} /></label>
           {Recognition && <button type="button" className="btn btn-quiet justify-self-start" onClick={speak}><Mic size={17} />{t('Speak')}</button>}
         </div>

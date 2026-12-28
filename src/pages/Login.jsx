@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, session } from '../api.js';
 import { Page, Problem, useApp } from '../components/ui.jsx';
 import { useT } from '../i18n.js';
@@ -29,6 +29,7 @@ export default function Login() {
         {config?.demo && (
           <div className="card">
             <h3>{t('Try a demo role')}</h3>
+            <Link className="mt-3 inline-block font-bold text-brand underline" to="/operations?team=1">Choose a regional team or camp lead</Link>
             <div className="mt-3 flex flex-wrap gap-2">
               {['admin', 'ngo', 'donor', 'supplier', 'volunteer'].map((r) => <button key={r} className="btn btn-quiet capitalize" onClick={() => send({ email: `${r}@demo.in`, password: config.demoPassword }, '/auth/login')}>{r === 'ngo' ? 'NGO' : r}</button>)}
             </div>

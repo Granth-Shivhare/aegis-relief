@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, useLive } from '../api.js';
 import MapView from '../components/MapView.jsx';
 import { ago, Empty, Loading, Meter, Page, Problem, rupees, Status, Urgency, useApp } from '../components/ui.jsx';
@@ -11,9 +11,13 @@ export default function Needs() {
   const { data, error } = useLive('/needs');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('open');
+  const [params,setParams] = useSearchParams();
+  const region = params.get('region') || '';
+  const campaigns = useLive('/campaigns').data || [];
   const [q, setQ] = useState('');
   if (!data) return error ? <Page title={t('Needs map')}><Problem error={error} /></Page> : <Loading />;
   const list = data.filter((n) =>
+    (!region || region === n.campaignId) &&
     (!category || n.category === category) &&
     (status === 'all' || (status === 'open' ? n.status !== 'delivered' : n.status === status)) &&
     `${n.place} ${n.description} ${t(n.label)}`.toLowerCase().includes(q.toLowerCase()));
@@ -22,7 +26,11 @@ export default function Needs() {
   return (
     <Page title={t('Needs map')} intro={t('Sorted by priority score. Public locations are rounded to about 1 km to protect households.')} actions={<Link className="btn btn-primary" to="/report">{t('Report a need')}</Link>}>
       <Problem error={error} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <select className="input" aria-label="Campaign" value={region} onChange={e=>setParams(e.target.value ? {region:e.target.value} : {})}>
+          <option value="">All campaigns</option>
+          {campaigns.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}
+        </select>
         <input className="input" placeholder={t('Search place or detail')} aria-label={t('Search place or detail')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">{t('All categories')}</option>
@@ -33,6 +41,7 @@ export default function Needs() {
           <option value="funded">{t('Funded')}</option><option value="in_transit">{t('On the way')}</option><option value="delivered">{t('Delivered')}</option><option value="all">{t('Everything')}</option>
         </select>
       </div>
+      <p className="mb-3 font-bold">{list.length} matching requests {config?.demo && '· Demo data'}</p>
       <MapView points={list} popup={(n) => <><strong>{t(n.label)}</strong><br />{n.place}<br />{n.quantity} {n.unit}</>} />
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         {list.map((n) => (

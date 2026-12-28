@@ -97,7 +97,7 @@ test('full journey: report, verify, donate, order, dispatch, deliver, trace', as
     await driver.getByText('Confirm delivery',{exact:true}).click();
     await ngo.getByText('View photo', {exact:true}).first().click();
     await ngo.getByAltText('Evidence for this review').waitFor();
-    await ngo.getByLabel('Reason (public)').fill('Camp lead confirmed seven kits');
+    await ngo.locator('article').filter({hasText:'Volunteer reported 8.'}).getByLabel('Reason (public)').fill('Camp lead confirmed seven kits');
     await ngo.getByText('Confirm 7 units',{exact:true}).click();
     await donor.getByText('7 of 10 family kits delivered').waitFor();
     await ngo.getByText('Release 3 units for pickup').waitFor();
@@ -105,5 +105,64 @@ test('full journey: report, verify, donate, order, dispatch, deliver, trace', as
   } catch(e) {
     for (const c of browser.contexts())for(const page of c.pages())console.log((await page.locator('body').innerText()).slice(-420));
     throw e;
+  } finally { await browser.close(); }
+});
+
+test('regional demo in Chrome: simulate, reserve, collect, confirm and export',async()=>{
+  const {chromium}=createRequire(import.meta.url)('playwright');
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try {
+    const p=await browser.newPage({viewport:{width:390,height:844}});
+    p.setDefaultTimeout(6500);
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    const button=name=>p.getByRole('button',{name});
+    const checkWidth=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.goto(base+'/operations');
+    await p.getByText('Food kit simulator').waitFor();
+    await checkWidth();
+    await p.getByLabel('Road to the school').check();
+    await p.getByText('School excluded',{exact:false}).waitFor();
+    await button('Reset').click();
+    await button('Team & transfers').click();
+    await checkWidth();
+    await button(/NGO · Bhopal/).click();
+    await button('Reserve 60 kits').click();
+    await p.getByText(/reserved · Asha/).waitFor();
+    await button(/volunteer · Asha/i).click();
+    await button('Pick up kits').click();
+    await p.getByText(/moving · Asha/).waitFor();
+    await button(/NGO · Bhopal/).click();
+    await p.getByLabel('Received quantity').fill('58');
+    await button('Confirm receipt').click();
+    await p.getByText(/Count mismatch/).waitFor();
+    await p.getByLabel('Received quantity').fill('60');
+    await button('Confirm receipt').click();
+    await p.getByText(/60 kits received/).waitFor();
+    await button('Sponsor report').click();
+    const download=p.waitForEvent('download');
+    await button('CSV').click();
+    const file=await download;
+    assert.equal(file.suggestedFilename(),'ReliefChain-bhopal-demo.csv');
+    const {readFile}=await import('node:fs/promises');
+    assert.match(await readFile(await file.path(),'utf8'),/School camp","60","received"/);
+    await checkWidth();
+    await p.getByLabel('Exercise location').selectOption('indore');
+    await p.getByText('Indore sponsor report').waitFor();
+    await p.goto(base+'/practice');
+    for (const mode of ['messages','assisted']) {
+      await button('Start '+mode+' set').click();
+      for (let i=0;i<10;i++) {
+        const a=await p.getByText(/Volunteer handed over/).innerText();
+        const b=await p.getByText(/Camp received/).innerText();
+        const qty=Math.min(+a.match(/\d+/)[0],+b.match(/\d+/)[0]);
+        await p.getByLabel('Agreed quantity').fill(String(qty));
+        await button('Submit count').click();
+      }
+    }
+    await button('Download anonymous CSV').waitFor();
+    assert.equal(await p.getByText(/10\/10 correct/).count(),2);
+    await checkWidth();
+    assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });

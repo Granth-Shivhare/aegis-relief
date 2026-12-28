@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, CheckCircle2, HeartHandshake, MapPin, ShieldCheck, Truck, Users } from 'lucide-react';
 import { useLive } from '../api.js';
-import { ago, CountUp, Empty, Meter, Reveal, rupees } from '../components/ui.jsx';
+import { ago, CountUp, Empty, Meter, Reveal, rupees, useApp } from '../components/ui.jsx';
 import Chain from '../components/Chain.jsx';
 import { useT } from '../i18n.js';
 
@@ -25,6 +25,7 @@ const FLOW_NODES = [
 
 export default function Home() {
   const t = useT();
+  const {config} = useApp();
   const stats = useLive('/stats').data;
   const campaigns = useLive('/campaigns').data;
   const ledger = useLive('/ledger').data;
@@ -42,7 +43,7 @@ export default function Home() {
               className="chip mb-4 border border-line bg-surface text-brand"
             >
               <span className="pulse-dot pulse-high" aria-hidden />
-              {t('Verified Disaster-Relief Command Network')}
+              {t(config?.demo ? 'Training mode · fictional campaigns' : 'Verified Disaster-Relief Command Network')}
             </motion.span>
             <motion.h1
               initial={{ opacity: 0, y: 16 }}
@@ -69,8 +70,10 @@ export default function Home() {
                 {t('Report a need')}
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
+              {config?.demo && <Link className="btn btn-quiet" to="/operations">{t('Run a flood simulation')}</Link>}
               <Link to="/walkthrough" className="btn btn-quiet">{t('Try a delivery dispute')}</Link>
               <Link to="/donate" className="btn btn-quiet">{t('Donate')}</Link>
+              {config?.demo && <a href="/tour.mp4" target="_blank" rel="noreferrer" className="btn btn-quiet">{t('Watch 60s tour')}</a>}
             </motion.div>
 
             {/* Lightweight animated aid-flow network */}
@@ -137,7 +140,7 @@ export default function Home() {
           <h2 className="mb-5">{t('Active campaigns')}</h2>
         </Reveal>
         <div className="grid gap-4 md:grid-cols-3">
-          {campaigns?.map((c, i) => (
+          {campaigns?.slice(0,6).map((c, i) => (
             <Reveal key={c.id} delay={i * 0.06}>
               <article className="card card-hover group flex h-full flex-col gap-3">
                 <div>
@@ -155,6 +158,7 @@ export default function Home() {
               </article>
             </Reveal>
           ))}
+          {campaigns?.length > 6 && <Link className="btn btn-quiet md:col-span-3" to="/needs">Explore all {campaigns.length} sample campaigns</Link>}
           {campaigns?.length === 0 && <Empty>{t('No campaigns yet. Needs are funded as NGOs verify them.')}</Empty>}
         </div>
       </section>
