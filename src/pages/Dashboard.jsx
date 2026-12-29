@@ -75,7 +75,9 @@ function OrderCard({ n, suppliers }) {
 }
 function ReviewCard({ s }) {
   const act = useAct();
-  const max = s.balance ? s.balance.agreed + s.balance.disputed : s.remaining;
+  const evidenceOK = s.proof?.problems?.length && s.proof.problems.every(p =>
+    ['Volunteer and camp counts differ','Partial delivery'].includes(p));
+  const max = evidenceOK ? (s.balance?.agreed ?? 0) : 0;
   const [units, setUnits] = useState(s.balance?.agreed ?? s.remaining);
   const [note, setNote] = useState('');
   return (
@@ -89,9 +91,10 @@ function ReviewCard({ s }) {
       {s.balance && <>
         <p>Volunteer reported {s.counts.driver}. Camp reported {s.counts.camp}.</p>
         <Balance value={s.balance} />
-        <p className="text-sm">Check the discrepancy with the camp before approving. Unconfirmed units stay open.</p>
-        <label className="field">Units confirmed after review<input className="input" type="number" min="1" max={max} value={units} onChange={e => setUnits(e.target.value)} /></label>
+        <p className="text-sm">Only the quantity both parties reported can be credited. Unconfirmed units stay open.</p>
+        {!!max && <label className="field">Units confirmed after review<input className="input" type="number" min="1" max={max} value={units} onChange={e => setUnits(e.target.value)} /></label>}
       </>}
+      {!max && <p>Send back for a fresh handover. Missing agreement or failed evidence checks prevent approval.</p>}
       <label className="field">Reason (public)<input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!note.trim() || !Number.isInteger(+units) || +units < 1 || +units > max} onClick={() => act(`/shipments/${s.id}/review`, { body: { approve: true, units: +units, round: s.round, note } })}>Confirm {units} units</button>
@@ -144,6 +147,12 @@ function NgoView() {
   const flagged = shipments.filter((s) => s.status === 'flagged').sort((a,b)=>b.risk.score-a.risk.score);
   const orderable = needs.filter((n) => n.verified && Math.min(n.unitCost ? Math.floor((n.raised - n.spent) / n.unitCost) : n.quantity, n.quantity - n.pledged - n.ordered) > 0);
   return (<>
+    {shipments.filter(s=>s.campAlert).map(s=><article key={s.id} className="card mb-4 !border-high">
+      <h3>Camp response overdue · {s.code}</h3>
+      <p>{s.need.place} · {s.volunteerName} requested help. No units credited this round. Contact the camp to sync its private count.</p>
+      {s.contact?.phone && <a className="btn btn-quiet" href={'tel:'+s.contact.phone}>Call camp</a>}
+      <button className="btn btn-quiet" onClick={()=>{if(window.confirm('Confirm all outstanding goods have returned before cancelling this attempt.'))act('/shipments/'+s.id+'/restart',{body:{round:s.round}})}}>Confirm return and restart</button>
+    </article>)}
     {flagged.length > 0 && <Section title="Deliveries to review" count={flagged.length}><div className="grid gap-4 md:grid-cols-2">{flagged.map((s) => <ReviewCard key={s.id + s.round} s={s} />)}</div></Section>}
     <Section title="Reports to verify" count={unverified.length} empty="No reports waiting. New ones appear here instantly."><div className="grid gap-4 md:grid-cols-2">{unverified.map((n) => <VerifyCard key={n.id} n={n} />)}</div></Section>
     <Section title="Ready to order" count={orderable.length} empty="Orders appear here once a need has funding."><div className="grid gap-4 md:grid-cols-2">{orderable.map((n) => <OrderCard key={`${n.id}-${n.ordered}-${n.raised}`} n={n} suppliers={suppliers} />)}</div></Section>
@@ -152,7 +161,7 @@ function NgoView() {
     </Section>
     <Section title="All shipments" count={shipments.length} empty="No shipments yet.">
       <div className="grid gap-4 md:grid-cols-2">{shipments.map((s) => <ShipmentRow key={s.id} s={s}>{s.status !== 'verified' && <QrButton s={s} />}
-        {['in_transit', 'awaiting_stock'].includes(s.status) && <button className="btn btn-quiet" onClick={() => {
+        {!s.campAlert && ['in_transit', 'awaiting_stock'].includes(s.status) && <button className="btn btn-quiet" onClick={() => {
           if (window.confirm(s.status === 'awaiting_stock' ? 'Are the remaining units physically ready for pickup?' : 'Discard both counts and require a new pickup?'))
             act(`/shipments/${s.id}/restart`, { body: { round: s.round } });
         }}>{s.status === 'awaiting_stock' ? 'Release ' + s.remaining + ' units for pickup' : 'Restart handover'}</button>}</ShipmentRow>)}</div>
@@ -238,6 +247,8 @@ function VolunteerView() {
             {s.need.category !== 'rescue' && <CountForm key={s.round} s={s} side="driver" />}
             {(s.need.category === 'rescue' || s.myCount != null) && <>
               <p className="text-sm">Ask the camp to open its private report and save its count. Proof submission requires a connection.</p>
+              {s.need.category !== 'rescue' && (s.campAlert ? <p role="status">NGO follow-up requested. The camp can still submit its count.</p> :
+                <button className="btn btn-quiet" onClick={()=>act('/shipments/'+s.id+'/escalate',{body:{round:s.round}})}>Camp unresponsive · request NGO help</button>)}
               <DeliverForm key={'proof' + s.round} s={s} />
             </>}
           </ShipmentRow>

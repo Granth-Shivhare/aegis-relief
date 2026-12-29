@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Page } from '../components/ui.jsx';
-import { Balance } from '../components/Handover.jsx';
+
 import { reconcile } from '../../server/logic.js';
 
 const cases = [
@@ -19,9 +19,10 @@ export default function Practice() {
   const mode=messages?'Messages':'Assisted';
   const round=index%10;
   const [total,driver,camp]=cases[round].map(n=>index<10?n:n+3);
-  const balance=reconcile(total,driver,camp);
+
   function submit(e) {
     e.preventDefault();
+    const balance=reconcile(total,driver,camp);
     const seconds=Number(((performance.now()-start)/1000).toFixed(1));
     const entry={mode,caseNumber:index+1,total,driver,camp,entered:+units,correct:+units===balance.agreed,
       falseClosure:+units===total && balance.agreed!==total,seconds};
@@ -48,14 +49,17 @@ export default function Practice() {
         <button className="btn btn-quiet" onClick={()=>setResults([])}>Start over</button>
       </section>: start==null ? <section className="card space-y-4">
         <h2>{index?'Second set':'Two sets of ten cases'}</h2>
-        <p>Enter only the number of kits that both parties agree arrived. If a volunteer counts eight and the camp counts seven, enter seven. Assume the other checks passed.</p>
+        <p>Enter only the number of kits that both parties agree arrived. Use the lower of the two counts. Assume the other checks passed.</p>
         {!index && <label className="field">First set<select className="input" value={first} onChange={e=>setFirst(e.target.value)}><option value="messages">Messages first</option><option value="assisted">Assisted first</option></select></label>}
         <p>The timer runs from the start of each case until you submit. Alternate the starting layout between participants.</p>
         <button className="btn btn-primary" onClick={()=>setStart(performance.now())}>Start {mode.toLowerCase()} set</button>
       </section>:<form className="card space-y-4" onSubmit={submit}>
         <h2>{mode} · {round+1} of 10</h2>
-        <p>Warehouse sent {total} kits.</p><p>Volunteer handed over {driver} kits.</p><p>Camp received {camp} kits.</p>
-        {!messages && <Balance value={balance}/>}
+        <div className={messages?'space-y-3':'grid grid-cols-3 gap-2 rounded-xl bg-tint p-3 text-center'}>
+          <p>Warehouse sent <strong>{total}</strong> kits.</p>
+          <p>Volunteer handed over <strong>{driver}</strong> kits.</p>
+          <p>Camp received <strong>{camp}</strong> kits.</p>
+        </div>
         <label className="field">Agreed quantity<input autoFocus required className="input" type="number" value={units} onChange={e=>setUnits(e.target.value)} min={0} max={total}/></label>
         <button className="btn btn-primary">Submit count</button>
       </form>}

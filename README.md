@@ -29,6 +29,7 @@ For the integrated workflow, use separate browser profiles for the camp, volunte
 2. Donate ₹5,000 in demo mode and save the DN code. As NGO, order the kits. As supplier, dispatch and copy the QR label text.
 3. As volunteer, claim the shipment. Open the ND tracking page in the camp browser. Both forms must load before disconnecting.
 4. Save 8 in the volunteer dashboard and 7 on the camp page. Reconnect both browsers. Share the four-digit code only after checking the handover.
+   If the camp cannot respond, the volunteer can request NGO follow-up after syncing their count. A late camp submission clears this alert.
 5. Submit the QR text, code and a fictional photo. Use simulated location in demo mode. The NGO sees 7 agreed, 1 disputed, 2 still due.
 6. Verify with the camp, enter a public reason without personal information and confirm 7. Check the DN page for 7 of 10. Release the remaining 3 only when stock is ready. Repeat pickup with fresh counts and a new code. No second order or charge is created.
 
@@ -77,7 +78,7 @@ contracts/  ReliefAnchor.sol      scripts/  deploy-anchor.js      test/  API tes
 
 - [Bhopal flood simulator](https://aegis-relief-1dce.onrender.com/operations) starts with 100 kits reserved for local use, 80 spare and two camps short by 60 and 20. Block the school road to see the residual gap. The simulator never writes to the shared register.
 - [Regional team](https://aegis-relief-1dce.onrender.com/operations?team=1) lets you choose a fictional NGO, two volunteers, a supplier, a sponsor and camp tracking pages. Each role button changes the signed-in demo account. Use different browser profiles to keep sessions separate.
-- As the NGO, choose the volunteer and reserve stock. Switch to that volunteer to pick it up. Return to the NGO and enter the receipt quantity. A mismatch leaves the transfer open. If a delivery fails, confirm physical return before freeing reserved stock. Use another region if a previous demo already used the surplus.
+- As the NGO, choose the volunteer and reserve stock. Switch to that volunteer to pick it up. Return to the NGO and enter the receipt quantity. A mismatch leaves the transfer open for a recount. For a confirmed loss enter the actual receipt, select Record confirmed loss and provide a public reason. This releases the holds and leaves missing kits outstanding. If a delivery fails, confirm physical return before freeing reserved stock. Use another region if a previous demo already used the surplus.
 - [Sponsor report](https://aegis-relief-1dce.onrender.com/operations?report=1) exports a CSV or printable snapshot. The food kit exercise is independent of the cash-funded shipment ledger. Stock cover assumes a constant daily rate and excludes promised incoming goods.
 - [Timed review](https://aegis-relief-1dce.onrender.com/practice) compares two layouts using fictional counts. Only the participant can download their results. The app does not upload them.
 - [One-minute captioned tour](https://aegis-relief-1dce.onrender.com/tour.mp4) shows both workflows.
@@ -89,3 +90,7 @@ The review score is a sorting aid. Location and reused photos contribute 25 poin
 ## Disaster digital twin
 
 [Run the drill](https://aegis-relief-1dce.onrender.com/twin) or read the [model, demonstration and limitations](docs/digital-twin.md). Local calculations use fictional data.
+
+## Proxy configuration
+
+Direct deployments ignore forwarded IP headers by default. Render defaults to one trusted hop. Set TRUST_PROXY_HOPS only to the verified number of reverse proxies on every path to the server. Keep the origin inaccessible to direct clients when trusting a proxy.

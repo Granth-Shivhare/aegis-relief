@@ -53,8 +53,8 @@ function Export({r}) {
       ['Simulated INR raised','INR ordered','Verified shipments','Flagged shipments','Food kits transferred'],
       [r.totals.raised,r.totals.spent,r.totals.verified,r.totals.flagged,r.totals.transferred],[],['Camp','Stock','Target','Outgoing','Incoming','Short after commitments','Hours of cover'],
       ...r.inventory.map(c=>[c.name,c.stock,c.target,c.outgoing,c.incoming,c.short,c.hours]),
-      [],['Transfer ID','Route','Kits','Status','Updated UTC'],
-      ...r.moves.map(m=>[m.id,route(r,m),m.qty,m.status,new Date(m.updatedAt).toISOString()])];
+      [],['Transfer ID','Route','Kits','Status','Updated UTC','Received','Lost'],
+      ...r.moves.map(m=>[m.id,route(r,m),m.qty,m.status,new Date(m.updatedAt).toISOString(),m.received??(m.status==='received'?m.qty:0),m.lost??0])];
     const csv = rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
@@ -68,7 +68,7 @@ function Export({r}) {
     {r.inventory.map(c=><p key={c.id}>{c.name} · {c.stock} kits on hand against {c.target} required. {c.outgoing} committed out, {c.incoming} expected in.</p>)}
     <h3>Transfer history</h3>
     {!r.moves.length && <p>No transfers recorded in this exercise.</p>}
-    {r.moves.map(m=><p key={m.id}>{route(r,m)} · {m.qty} kits · {m.status} · {new Date(m.updatedAt).toLocaleString('en-IN')}</p>)}
+    {r.moves.map(m=><p key={m.id}>{route(r,m)} · {m.qty} kits · {m.status} {m.lost ? '· '+m.received+' received · '+m.lost+' lost · '+m.reason : ''} · {new Date(m.updatedAt).toLocaleString('en-IN')}</p>)}
   </section>;
 }
 
@@ -123,10 +123,15 @@ function Desk({r, reload}) {
         {m.status==='reserved' && user?.id===m.volunteerId && <button className="btn btn-primary" disabled={busy} onClick={()=>act({action:'pickup',id:m.id})}>Pick up kits</button>}
         {staff && m.status==='moving' && <>
           <input className="input max-w-36" type="number" aria-label="Received quantity" placeholder="Received" value={receipts[m.id]??''} onChange={e=>{setError("");setReceipts({...receipts,[m.id]:e.target.value});}}/>
-          <button className="btn btn-primary" disabled={busy} onClick={()=>act({action:'receive',id:m.id,qty:Number(receipts[m.id])})}>Confirm receipt</button></>}
+          <button className="btn btn-primary" disabled={busy} onClick={()=>act({action:'receive',id:m.id,qty:Number(receipts[m.id])})}>Confirm receipt</button>
+          <button className="btn btn-quiet" disabled={busy || !receipts[m.id] || !Number.isInteger(+receipts[m.id]) || +receipts[m.id]<0 || +receipts[m.id]>=m.qty} onClick={()=>{
+            const qty=+receipts[m.id];
+            const reason=window.prompt('Record '+qty+' received and '+(m.qty-qty)+' lost? This closes the transfer. Enter a public reason without personal details.');
+            if(reason?.trim())act({action:'record_loss',id:m.id,qty,reason});
+          }}>Record confirmed loss</button></>}
         {staff && <button className="btn btn-quiet" disabled={busy} onClick={()=>{if(window.confirm('Confirm all kits are at the source depot?')) act({action:m.status==='reserved'?'cancel':'return',id:m.id});}}>{m.status==='reserved'?'Cancel reservation':'Confirm return'}</button>}
       </div>)}
-      <p role="status">{r.totals.transferred} kits received across completed transfers.</p>
+      <p role="status">{r.totals.transferred} kits received across completed transfers. {r.totals.lost??0} kits lost.</p>
     </section>
   </div>;
 }

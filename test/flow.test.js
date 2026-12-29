@@ -75,6 +75,7 @@ test('full journey: report, verify, donate, order, dispatch, deliver, trace', as
   assert.equal((await deliver({ qr: 'RC:wrong' })).status, 400);
   const far = await deliver({ lat: 23.3 });
   assert.equal(far.data.status, 'flagged');
+  assert.equal((await api('/api/shipments/'+id+'/review',{role:'ngo',body:{approve:true,round:camp.round,units:10,note:'Override'}})).status,409);
   await api(`/api/shipments/${id}/review`, { role: 'ngo', body: { approve: false, round: camp.round, note: 'Too far, retry' } });
   await api(`/api/shipments/${id}/claim`, { role: 'volunteer', method: 'POST' });
   camp = await recordCounts();
@@ -164,7 +165,16 @@ test('two independent counts, partial receipt, restock and final delivery withou
     return api(path + '/deliver', { role: 'volunteer', form });
   };
   assert.equal((await deliver(camp)).status, 409);
+  const alert = role => api(path+'/escalate',{role,body:{round:camp.round}});
+  assert.equal((await alert('donor')).status,403);
+  assert.equal((await alert('volunteer')).status,200);
+  assert.equal((await alert('volunteer')).status,409);
+  const pending = async () => (await api('/api/shipments',{role:'ngo'})).data.find(x=>x.id===id).campAlert;
+  assert.ok(await pending());
+  assert.equal((await donor()).need.delivered,0);
   assert.equal((await count({ ...receipt, token: camp.token })).status, 200);
+  assert.equal(await pending(),null);
+  assert.equal((await alert('volunteer')).status,409);
   assert.equal((await deliver(await recipient())).data.status, 'flagged');
   assert.equal((await donor()).need.delivered, 0);
   const staff = async () => (await api('/api/shipments', { role: 'ngo' })).data.find(x => x.id === id);
@@ -177,6 +187,7 @@ test('two independent counts, partial receipt, restock and final delivery withou
   assert.ok(!JSON.stringify(await donor()).includes(camp.token));
   const review = (units) => api(path + '/review', { role: 'ngo', body: { approve: true, round: camp.round, units, note: 'Checked manifest with camp' } });
   assert.equal((await review(10)).status, 400);
+  assert.equal((await review(8)).status,400);
   assert.equal((await review(7)).status, 200);
   assert.equal((await review(7)).status, 409);
   assert.equal((await donor()).need.delivered, 7);
@@ -293,4 +304,28 @@ test('18 demo exercises have separate teams and preserve stock across pickup, re
   await send(second.id,'pickup',{id:retry});
   assert.equal((await send(ngo,'return',{id:retry})).status,200);
   assert.deepEqual((await region()).inventory,afterMove.inventory);
+  const loss = {id:await reserve(),qty:18,reason:'Two kits destroyed'};
+  assert.equal((await send(ngo,'record_loss',loss)).status,409);
+  await send(second.id,'pickup',{id:loss.id});
+  assert.equal((await send(second.id,'record_loss',loss)).status,403);
+  assert.equal((await send(ngo,'record_loss',{...loss,reason:''})).status,400);
+  assert.equal((await send(ngo,'record_loss',loss)).status,200);
+  assert.equal((await send(ngo,'record_loss',loss)).status,409);
+  const end=await region();
+  assert.deepEqual(end.camps.map(c=>c.stock),[100,150,118]);
+  assert.equal(end.inventory[2].short,2);
+  assert.equal(end.totals.transferred,78);
+  assert.equal(end.totals.lost,2);
+  assert.equal(ctx.store.db.ledger.at(-1).data.lost,2);
+});
+
+test('direct mode ignores forwarded IPs, Render trusts just the nearest hop',async()=>{
+  assert.equal(ctx.app.get('trust proxy fn')('127.0.0.1',0),false);
+  const tmp=await mkdtemp(path.join(tmpdir(),'rc-proxy-'));
+  const render=await createApp({DATA_DIR:tmp,RENDER:'true'});
+  try {
+    const trust=render.app.get('trust proxy fn');
+    assert.equal(trust('127.0.0.1',0),true);
+    assert.equal(trust('127.0.0.1',1),false);
+  } finally {render.io.close();await render.store.close();await rm(tmp,{recursive:true,force:true});}
 });

@@ -12,12 +12,13 @@ export function installRegions({ app, store, auth, log, changed, fail, limit }) 
     const shipments = store.db.shipments.filter(s => needs.some(n => n.id === s.needId));
     const team = store.db.users.filter(u => u.demo && u.region === region.id)
       .map(({role,name,email,id}) => ({role,name,email,id}));
-    const completed = region.moves.filter(m => m.status === 'received');
+    const completed = region.moves.filter(m => ['received','loss_recorded'].includes(m.status));
     const totals = {
       raised: needs.reduce((n,r) => n+r.raised,0), spent:needs.reduce((n,r)=>n+r.spent,0),
       flagged:shipments.filter(s => s.status==='flagged').length,
       verified:shipments.filter(s => s.status==='verified').length,
-      transferred:completed.reduce((n,m) => n+m.qty,0),
+      transferred:completed.reduce((n,m) => n+(m.received??m.qty),0),
+      lost:completed.reduce((n,m)=>n+(m.lost??0),0),
     };
     const samples = needs.filter(n=>n.sampleCamp).map(n=>({ place:n.place, code:n.code }));
     res.json({...region, team, totals, samples, inventory: inventory(region), proposals: plan(region)});
@@ -46,6 +47,14 @@ export function installRegions({ app, store, auth, log, changed, fail, limit }) 
         move.status='moving';
       } else if (action === 'cancel' && move.status === 'reserved') move.status='cancelled';
       else if (action === 'return' && move.status === 'moving') move.status='returned';
+      else if (action === 'record_loss' && move.status === 'moving') {
+        const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+        if (!Number.isSafeInteger(qty) || qty<0 || qty>=move.qty || !reason || reason.length>200)
+          fail(400,'Enter the actual receipt below the dispatched count and a loss reason (1–200 characters).');
+        region.camps.find(c=>c.id===move.from).stock -= move.qty;
+        region.camps.find(c=>c.id===move.to).stock += qty;
+        Object.assign(move,{status:'loss_recorded',received:qty,lost:move.qty-qty,reason,reviewer:user.name});
+      }
       else if (action === 'receive' && move.status === 'moving') {
         if (qty !== move.qty) fail(409,'Count mismatch. Resolve the difference before confirming receipt.');
         region.camps.find(c=>c.id===move.from).stock -= qty;
@@ -55,7 +64,8 @@ export function installRegions({ app, store, auth, log, changed, fail, limit }) 
     }
     move.updatedAt=Date.now();
     store.put('regions',region);
-    log('TRANSFER_' + move.status.toUpperCase(), { region: region.city, transfer:move.id, from:move.from,to:move.to,qty:move.qty });
+    log('TRANSFER_' + move.status.toUpperCase(), { region: region.city, transfer:move.id, from:move.from,to:move.to,qty:move.qty,
+      ...(move.status==='loss_recorded'?{received:move.received,lost:move.lost,reason:move.reason,by:move.reviewer}:{}) });
     changed(region.city + ' transfer ' + move.status);
     res.json(move);
   });

@@ -153,6 +153,8 @@ test('regional demo in Chrome: simulate, reserve, collect, confirm and export',a
     for (const mode of ['messages','assisted']) {
       await button('Start '+mode+' set').click();
       for (let i=0;i<10;i++) {
+        assert.equal(await p.locator('form dd').count(),0);
+        assert.equal(await p.getByText('Agreed',{exact:true}).count(),0);
         const a=await p.getByText(/Volunteer handed over/).innerText();
         const b=await p.getByText(/Camp received/).innerText();
         const qty=Math.min(+a.match(/\d+/)[0],+b.match(/\d+/)[0]);

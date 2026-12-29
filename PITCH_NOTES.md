@@ -33,6 +33,6 @@ Open /operations. Change the depot stock and block the school road. Compare the 
 
 ## Finale
 
-Check the assigned problem and rules before coding. A possible extension is to support partial receipts between two organizations, including separate receiving staff and an escalation path if a truck cannot return. The current inter-camp workflow requires an exact receipt or physical return. The donation workflow already supports partial deliveries.
+Check the assigned problem and rules before coding. A possible extension is to support partial receipts between two organizations, including separate receiving staff and an escalation path if a truck cannot return. The current inter-camp workflow supports exact receipt, physical return or a documented confirmed loss. A short receipt pending investigation still needs a separate workflow. The donation workflow already supports partial deliveries.
 
 [Event listing](https://unstop.com/hackathons/skyvex26-technocrats-institute-of-technology-1839159) · [Kerala coordination minutes, page 3](https://sphereindiablog.files.wordpress.com/2018/12/25_08_2018-alappuzha-iag-meeting_minutes1.pdf#page=3) · [Logistics Cluster waybill guidance](https://log.logcluster.org/en/standard-documentation)

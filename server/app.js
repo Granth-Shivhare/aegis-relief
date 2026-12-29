@@ -47,6 +47,10 @@ export async function createApp(env = process.env) {
   await mkdir(uploads, { recursive: true });
 
   const app = express();
+  // Direct connections ignore forwarded addresses. Render terminates the public connection.
+  const hops = env.TRUST_PROXY_HOPS ?? (env.RENDER === 'true' ? '1' : '0');
+  if (!/^[0-9]$/.test(String(hops))) throw new Error('TRUST_PROXY_HOPS must be 0–9');
+  app.set('trust proxy', Number(hops));
   const server = createServer(app);
   const io = new Server(server);
   const changed = (message) => io.emit('change', { message });
@@ -539,6 +543,20 @@ export async function createApp(env = process.env) {
     res.json(shipmentView(s, req.user));
   });
 
+  // Keep the camp token valid for a late or offline response. Escalation never credits stock.
+  app.post('/api/shipments/:id/escalate', auth('volunteer'), (req,res) => {
+    const s = getShipment(req.params.id);
+    if (s.volunteerId !== req.user.id) fail(403, 'Only the assigned volunteer can escalate.');
+    if (s.status !== 'in_transit' || req.body.round !== s.round || !s.campKey ||
+        s.counts?.driver == null || s.counts?.camp != null || s.campAlert)
+      fail(409, 'Refresh the handover. Escalation requires a saved volunteer count and a missing camp count.');
+    s.campAlert = Date.now();
+    store.put('shipments',s);
+    log('CAMP_RESPONSE_REQUESTED',{shipment:s.code,round:s.round});
+    changed('A camp response needs NGO follow-up');
+    res.json({ok:true});
+  });
+
   // The private tracking view grants a one-attempt camp token. Neither party
   // sees the other's count before submission. Replays cannot change the first vote.
   app.post('/api/shipments/:id/count', limit('handover', 240), (req, res) => {
@@ -559,6 +577,10 @@ export async function createApp(env = process.env) {
       if (s.counts[side] !== units) fail(409, 'Count already recorded. Ask the NGO to restart this attempt.');
       return res.json({ saved: true });
     }
+    if (side === 'camp' && s.campAlert) {
+      s.campAlert = null;
+      log('CAMP_RESPONDED',{shipment:s.code,round});
+    }
     s.counts[side] = units;
     store.put('shipments', s);
     log('COUNT_SAVED', { shipment: s.code, round, side });
@@ -567,7 +589,7 @@ export async function createApp(env = process.env) {
   });
 
   const resetAttempt = (s, status) => {
-    Object.assign(s, { status, volunteerId: null, proof: null, counts: null,
+    Object.assign(s, { status, campAlert: null, volunteerId: null, proof: null, counts: null,
       round: (s.round ?? 1) + 1, campKey: null, otp: String(randomInt(1000, 10000)), otpTries: 0 });
   };
 
@@ -637,7 +659,11 @@ export async function createApp(env = process.env) {
     const { approve, units, round } = req.body;
     if (typeof approve !== 'boolean' || round !== (s.round ?? 1)) fail(409, 'Refresh this review.');
     const counts = balance(s);
-    const max = counts ? counts.agreed + counts.disputed : remaining(s);
+    const rescue = store.get('needs',s.needId).category === 'rescue';
+    const max = rescue ? remaining(s) : (counts?.agreed ?? 0);
+    if (approve && (!s.proof?.problems?.length || s.proof.problems.some(p =>
+        !['Volunteer and camp counts differ','Partial delivery'].includes(p))))
+      fail(409,'Evidence checks failed. Return the shipment for a new handover.');
     if (approve && (!Number.isSafeInteger(units) || units < 1 || units > max))
       fail(400, 'Confirm only units accounted for in this handover.');
     if (approve) complete(s, units);
