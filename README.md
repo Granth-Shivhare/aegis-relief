@@ -85,3 +85,7 @@ contracts/  ReliefAnchor.sol      scripts/  deploy-anchor.js      test/  API tes
 All 18 regional exercises, 54 food stores and 90 regional user accounts are synthetic. Three earlier campaigns and five general demo roles remain available. Locations are approximate examples. A transfer suggestion does not establish route safety. Offline support covers initial need reports and handover counts, not transfers or photo uploads.
 
 The review score is a sorting aid. Location and reused photos contribute 25 points each, a count or code disagreement 20 each, and other issues 10 each, capped at 100. Every flagged delivery needs human review. Hindi and English text hints use simple rules after typing or browser dictation. Users must check and accept suggestions. The WhatsApp link shares a public simulation URL only.
+
+## Disaster digital twin
+
+[Run the drill](https://aegis-relief-1dce.onrender.com/twin) or read the [model, demonstration and limitations](docs/digital-twin.md). Local calculations use fictional data.

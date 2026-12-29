@@ -1,3 +1,4 @@
+import {signals} from '../twin.js';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, useLive } from '../api.js';
 import Chain from '../components/Chain.jsx';
@@ -14,6 +15,7 @@ export default function Ledger() {
   const stats = useLive('/stats').data;
   if (!data) return error ? <Page title={t('Transparency')}><Problem error={error} /></Page> : <Loading />;
   const { check, entries } = data;
+  const alerts = signals(entries);
   const act = (path) => api(path, { method: 'POST' }).then((r) => r.tx && notify(`Anchored: ${r.tx}`)).catch((e) => notify(e.message));
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify([...entries].reverse(), null, 2)], { type: 'application/json' }));
@@ -33,6 +35,11 @@ export default function Ledger() {
           </div>
         )}
       </div>
+      <details className="card mb-5">
+        <summary className="font-bold cursor-pointer">Review alerts · {alerts.length} signals across {entries.length} recent entries</summary>
+        <p className="my-2 text-muted">Checks for repeated donation references, identical orders, reused photos and flagged deliveries. Historical alerts may already be resolved. Inspect the entries before drawing conclusions about fraud.</p>
+        <ul className="max-h-64 overflow-auto">{alerts.map((a,i)=><li key={i}>Entry #{a.index} · {a.reason}</li>)}</ul>
+      </details>
       {stats && (
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
           <figure className="card">

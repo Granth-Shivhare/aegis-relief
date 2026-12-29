@@ -7,6 +7,7 @@ import { api, flushQueue, queued, session, socket } from './api.js';
 import { App, Loading } from './components/ui.jsx';
 import { Lang, useT } from './i18n.js';
 import Home from './pages/Home.jsx';
+const Twin = lazy(() => import('./pages/Twin.jsx'));
 const Needs = lazy(() => import('./pages/Needs.jsx'));
 const Report = lazy(() => import('./pages/Report.jsx'));
 const Donate = lazy(() => import('./pages/Donate.jsx'));
@@ -19,7 +20,7 @@ const Operations = lazy(() => import('./pages/Operations.jsx'));
 const Walkthrough = lazy(() => import('./pages/Walkthrough.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 
-const LINKS = [['/needs', 'Needs map'], ['/report', 'Report a need'], ['/donate', 'Donate'], ['/track', 'Track'], ['/transparency', 'Transparency'], ['/planner', 'Planner']];
+const LINKS = [['/twin','Digital twin'], ['/needs', 'Needs map'], ['/report', 'Report a need'], ['/donate', 'Donate'], ['/track', 'Track'], ['/transparency', 'Transparency'], ['/planner', 'Planner']];
 
 function Header({ demo, user, lang, setLang }) {
   const t = useT();
@@ -35,7 +36,7 @@ function Header({ demo, user, lang, setLang }) {
     setTheme(next);
   };
   const links = [...LINKS, ...(demo ? [["/operations","Exercises"]] : []), user ? ['/dashboard', 'Dashboard'] : ['/login', 'Sign in']];
-  const item = ({ isActive }) => `relative rounded-lg px-3 py-2 font-bold transition-colors ${isActive ? 'text-brand' : 'text-muted hover:text-ink'}`;
+  const item = ({ isActive }) => `relative rounded-lg px-2 py-2 font-bold transition-colors ${isActive ? 'text-brand' : 'text-muted hover:text-ink'}`;
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 32, restDelta: 0.001 });
   return (
@@ -153,6 +154,7 @@ export default function Root() {
               >
                 <Routes location={location}>
                   <Route path="/" element={<Home />} />
+                  <Route path="/twin" element={<Twin />} />
                   <Route path="/practice" element={<Practice />} />
                   <Route path="/operations/:id?" element={<Operations />} />
                   <Route path="/walkthrough" element={<Walkthrough />} />
