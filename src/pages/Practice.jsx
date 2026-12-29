@@ -4,21 +4,20 @@ import { Page } from '../components/ui.jsx';
 
 import { reconcile } from '../../server/logic.js';
 
-const cases = [
-  [10,8,7],[20,20,20],[12,12,11],[30,28,28],[25,25,25],
-  [18,18,18],[15,12,14],[50,49,50],[40,40,40],[24,19,19],
-];
+import { example } from '../pilot.js';
 
+const defaults={group:'Other',preference:'Skip',ease:'Skip'};
 export default function Practice() {
   const [start,setStart] = useState(null);
   const [results,setResults] = useState([]);
   const [first,setFirst] = useState('messages');
   const [units,setUnits] = useState('');
+  const [answers,answer]=useState(defaults);
   const index=results.length;
   const messages=(index<10)===(first==='messages');
   const mode=messages?'Messages':'Assisted';
   const round=index%10;
-  const [total,driver,camp]=cases[round].map(n=>index<10?n:n+3);
+  const [total,driver,camp]=index<20?example(index):[];
 
   function submit(e) {
     e.preventDefault();
@@ -31,7 +30,8 @@ export default function Practice() {
     setStart(round===9?null:performance.now());
   }
   function download() {
-    const text=[Object.keys(results[0]), ...results.map(Object.values)].map(row=>row.join(',')).join('\n');
+    const rows=results.map(r=>({...r,preference:answers.preference,ease:answers.ease,group:answers.group}));
+    const text=[Object.keys(rows[0]), ...rows.map(Object.values)].map(row=>row.join(',')).join('\n');
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='relief-review-practice.csv';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -45,8 +45,10 @@ export default function Practice() {
           return <div key={name}><h3>{name}</h3><p>{rows.filter(r=>r.correct).length}/10 correct · {rows.filter(r=>r.falseClosure).length} false closures · {((rows[4].seconds+rows[5].seconds)/2).toFixed(1)} s median</p></div>;
         })}
         <p>This compares two screen layouts in a practice task. It cannot establish field impact.</p>
+        <p>Optional questions for the pilot. Include only information you agree to share.</p>
+        {Object.entries({group:['Participant group','Other','Student','Relief worker'],preference:['Preferred layout','Skip','Messages','Assisted','Neither'],ease:['How easy was the task? 1 = difficult, 5 = easy','Skip','1','2','3','4','5']}).map(([k,[title,...options]])=><label key={k} className="field">{title}<select className="input" value={answers[k]} onChange={e=>answer({...answers,[k]:e.target.value})}>{options.map(o=><option key={o}>{o}</option>)}</select></label>)}
         <button className="btn btn-primary" onClick={download}>Download anonymous CSV</button>
-        <button className="btn btn-quiet" onClick={()=>setResults([])}>Start over</button>
+        <button className="btn btn-quiet" onClick={()=>{setResults([]);answer(defaults)}}>Start over</button>
       </section>: start==null ? <section className="card space-y-4">
         <h2>{index?'Second set':'Two sets of ten cases'}</h2>
         <p>Enter only the number of kits that both parties agree arrived. Use the lower of the two counts. Assume the other checks passed.</p>
@@ -63,7 +65,7 @@ export default function Practice() {
         <label className="field">Agreed quantity<input autoFocus required className="input" type="number" value={units} onChange={e=>setUnits(e.target.value)} min={0} max={total}/></label>
         <button className="btn btn-primary">Submit count</button>
       </form>}
-      <Link className="btn btn-quiet" to="/operations">Return to exercises</Link>
+      <Link className="btn btn-quiet" to="/pilot">Analyse pilot files</Link> <Link className="btn btn-quiet" to="/operations">Return to exercises</Link>
     </div>
   </Page>;
 }

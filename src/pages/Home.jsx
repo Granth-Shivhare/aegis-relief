@@ -66,11 +66,12 @@ export default function Home() {
               transition={{ duration: 0.35, delay: 0.22 }}
               className="mt-7 flex flex-wrap gap-3"
             >
+              {config?.demo && <Link to="/judge" className="btn btn-primary">Try the 1-minute judge demo</Link>}
               <Link to="/report" className="btn btn-primary group">
                 {t('Report a need')}
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
-              <Link className="btn btn-primary" to="/twin">Try the digital twin</Link>
+              <Link className="btn btn-quiet" to="/twin">Try the digital twin</Link>
               {config?.demo && <Link className="btn btn-quiet" to="/operations">{t('Run a flood simulation')}</Link>}
               <Link to="/walkthrough" className="btn btn-quiet">{t('Try a delivery dispute')}</Link>
               <Link to="/donate" className="btn btn-quiet">{t('Donate')}</Link>

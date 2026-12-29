@@ -7,6 +7,8 @@ import { api, flushQueue, queued, session, socket } from './api.js';
 import { App, Loading } from './components/ui.jsx';
 import { Lang, useT } from './i18n.js';
 import Home from './pages/Home.jsx';
+const Pilot = lazy(() => import('./pages/Pilot.jsx'));
+const Judge = lazy(() => import('./pages/Judge.jsx'));
 const Twin = lazy(() => import('./pages/Twin.jsx'));
 const Needs = lazy(() => import('./pages/Needs.jsx'));
 const Report = lazy(() => import('./pages/Report.jsx'));
@@ -154,6 +156,8 @@ export default function Root() {
               >
                 <Routes location={location}>
                   <Route path="/" element={<Home />} />
+                  <Route path="/judge" element={<Judge />} />
+                  <Route path="/pilot" element={<Pilot />} />
                   <Route path="/twin" element={<Twin />} />
                   <Route path="/practice" element={<Practice />} />
                   <Route path="/operations/:id?" element={<Operations />} />

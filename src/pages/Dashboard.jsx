@@ -1,3 +1,4 @@
+import Auditor from './Auditor.jsx';
 import { CountForm, Balance } from '../components/Handover.jsx';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
@@ -88,6 +89,7 @@ function ReviewCard({ s }) {
       <ul className="list-inside list-disc text-critical">{s.risk.factors.map(f => <li key={f.reason}>+{f.weight} {f.reason}</li>)}</ul>
       <p className="text-sm text-muted">Rule weights help sort cases. They do not estimate fraud probability.</p>
       <p className="text-sm">Volunteer: {s.volunteerName}. {s.proof.photo && <Evidence url={s.proof.photo} />}</p>
+      {!!s.auditReasons?.length && <p>Independent check required before credit.</p>}
       {s.balance && <>
         <p>Volunteer reported {s.counts.driver}. Camp reported {s.counts.camp}.</p>
         <Balance value={s.balance} />
@@ -205,7 +207,7 @@ function DeliverForm({ s }) {
       setState({ busy: 'Sending proof…' });
       try {
         const r = await api(`/shipments/${s.id}/deliver`, { form });
-        notify(r.status === 'verified' ? 'Delivery verified.' : `Flagged: ${r.problems.join(', ')}`);
+        notify(r.status==='audit_pending'?'Awaiting independent check.':r.status === 'verified' ? 'Delivery verified.' : `Flagged: ${r.problems.join(', ')}`);
         setState({});
       } catch (x) { setState({ error: x.message }); }
     };
@@ -284,11 +286,12 @@ function Approvals() {
 export default function Dashboard() {
   const { user } = useApp();
   if (!user) return <Navigate to="/login" replace />;
-  const title = { admin: 'Admin desk', ngo: 'NGO desk', supplier: 'Supplier desk', volunteer: 'Volunteer desk', donor: 'Donor desk' }[user.role];
+  const title = { auditor:'Auditor desk', admin: 'Admin desk', ngo: 'NGO desk', supplier: 'Supplier desk', volunteer: 'Volunteer desk', donor: 'Donor desk' }[user.role];
   return (
     <Page key={user.id} title={title} intro={`Signed in as ${user.name}. This page updates live.`} actions={<button className="btn btn-quiet" onClick={() => session.set(null)}>Sign out</button>}>
       {user.region && <Link className="btn btn-primary mb-5" to={'/operations/'+user.region+'?team=1'}>Open regional transfers</Link>}
       {user.role === 'admin' && <><Approvals /><p className="card mb-8">The tamper demonstration is on the <Link className="font-bold text-brand underline" to="/transparency">Transparency page</Link>.</p><NgoView /></>}
+      {user.role === 'auditor' && <Auditor />}
       {user.role === 'ngo' && <NgoView />}
       {user.role === 'supplier' && <SupplierView />}
       {user.role === 'volunteer' && <VolunteerView />}

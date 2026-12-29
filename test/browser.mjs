@@ -19,7 +19,7 @@ async function api(url, { role, body, form, method } = {}) {
 
 before(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'rc-'));
-  ctx = await createApp({ DATA_DIR: dir, JWT_SECRET: 'test' });
+  ctx = await createApp({ DATA_DIR: dir, JWT_SECRET: 'test', AUDIT_PERCENT:0 });
   await new Promise((r) => ctx.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${ctx.server.address().port}`;
   for (const role of ['admin', 'ngo', 'donor', 'supplier', 'volunteer'])

@@ -1,3 +1,4 @@
+import { screen, decision } from './audit.js';
 import { installRegions } from './regions.js';
 import { reviewRisk } from './operations.js';
 import express from 'express';
@@ -116,6 +117,11 @@ export async function createApp(env = process.env) {
     }
   }
 
+  const auditPercent=Number(env.AUDIT_PERCENT ?? 10);
+  if(!Number.isInteger(auditPercent)||auditPercent<0||auditPercent>100) throw Error('Invalid AUDIT_PERCENT');
+  if(demo && !db.users.some(u=>u.email==='auditor@demo.in'))
+    store.put('users',{id:randomUUID(),role:'auditor',name:'Demo auditor',email:'auditor@demo.in',
+      passHash:bcrypt.hashSync(DEMO_PASSWORD,10),approved:true,demo:true});
   if (demo) seedRegions({ store, addNeed, donate, log });
 
   /* ---------- views (what each audience may see) ---------- */
@@ -139,13 +145,13 @@ export async function createApp(env = process.env) {
   const shipmentView = (s, user) => {
     const n = store.get('needs', s.needId);
     const staff = ['ngo', 'admin'].includes(user.role);
-    const { otp, qrToken, proof, counts, campKey, ...rest } = s;
+    const { otp, qrToken, proof, counts, campKey, auditHistory, audit, concern, ...rest } = s;
     const assigned = s.volunteerId === user.id && s.status === 'in_transit';
     return {
       ...rest, need: { ...publicNeed(n, staff || assigned), ...(!staff ? { photo: undefined } : {}) },
       remaining: remaining(s), round: s.round ?? 1,
       ...(assigned && !staff ? { myCount: counts?.driver } : {}),
-      ...(staff ? { counts, risk: reviewRisk(proof), balance: balance(s) } : {}),
+      ...(staff ? { counts, auditReasons:audit?.reasons, risk: reviewRisk(proof), balance: balance(s) } : {}),
       supplierName: store.get('users', s.supplierId)?.name ?? (s.fromPledge ? 'donated goods' : 'direct rescue dispatch'),
       volunteerName: store.get('users', s.volunteerId)?.name ?? null,
       ...(staff ? { proof, contact: n.reporter } : {}),
@@ -234,11 +240,11 @@ export async function createApp(env = process.env) {
     const role = req.body.role;
     if (!/^\S+@\S+\.\S+$/.test(email)) fail(400, 'Enter a valid email address.');
     if (password.length < 8 || password.length > 72) fail(400, 'Password must be 8 to 72 characters.');
-    if (!['donor', 'volunteer', 'ngo', 'supplier'].includes(role)) fail(400, 'Choose a role.');
+    if (!['donor', 'volunteer', 'ngo', 'supplier', 'auditor'].includes(role)) fail(400, 'Choose a role.');
     if (db.users.some((u) => u.email === email)) fail(409, 'That email already has an account. Sign in instead.');
     const user = store.put('users', {
       id: randomUUID(), name: clean(req.body.name, 80) || email, email, role,
-      passHash: bcrypt.hashSync(password, 10), approved: !['ngo', 'supplier'].includes(role),
+      passHash: bcrypt.hashSync(password, 10), approved: !['ngo', 'supplier', 'auditor'].includes(role),
     });
     changed('New account registered');
     res.status(201).json(user.approved ? session(user) : { pending: true });
@@ -450,7 +456,12 @@ export async function createApp(env = process.env) {
       const counts = {driver:qty, camp:flagged?qty-2:qty};
       Object.assign(shipment,{ status:flagged?'flagged':'verified', round:1, volunteerId:volunteer.id,
         counts, proof:{ problems, distance:35, at:Date.now(), simulated:true }, sample:true });
-      if (!flagged) {
+      const hold=index===8;
+      if(hold){
+        shipment.status='audit_pending';
+        shipment.audit={units:qty,reasons:['Sample spot check for training']};
+        log('AUDIT_HELD',{shipment:shipment.code,round:1,units:qty,sample:true});
+      } else if (!flagged) {
         shipment.confirmed=qty;
         shipment.deliveredAt=Date.now();
         n.delivered=qty;
@@ -458,7 +469,7 @@ export async function createApp(env = process.env) {
       }
       store.put('shipments',shipment);
       log('PICKED_UP',{shipment:shipment.code,by:volunteer.name});
-      log(flagged?'DELIVERY_FLAGGED':'DELIVERY_VERIFIED',{shipment:shipment.code,need:n.id,problems,distance:35,counts,sample:true});
+      log(flagged?'DELIVERY_FLAGGED':hold?'DELIVERY_PENDING':'DELIVERY_VERIFIED',{shipment:shipment.code,need:n.id,problems,distance:35,counts,sample:true});
     }
   }
 
@@ -589,7 +600,7 @@ export async function createApp(env = process.env) {
   });
 
   const resetAttempt = (s, status) => {
-    Object.assign(s, { status, campAlert: null, volunteerId: null, proof: null, counts: null,
+    Object.assign(s, { status, audit:null, campAlert: null, volunteerId: null, proof: null, counts: null,
       round: (s.round ?? 1) + 1, campKey: null, otp: String(randomInt(1000, 10000)), otpTries: 0 });
   };
 
@@ -607,8 +618,58 @@ export async function createApp(env = process.env) {
     store.put('needs', n);
   };
 
+  function creditOrHold(s,units) {
+    if (s.audit?.reasons.length) {
+      s.status='audit_pending';
+      s.audit.units=units;
+      log('AUDIT_HELD',{shipment:s.code,round:s.round,units});
+    } else complete(s,units);
+  }
+
+  // A camp token permits one structured concern, without a name or free text.
+  app.post('/api/shipments/:id/concern',limit('concern',30),(req,res)=>{
+    const s=getShipment(req.params.id);
+    if(!s.campKey || req.body.token!==s.campKey) fail(403,'Open the private camp report.');
+    if(s.status!=='in_transit'||req.body.round!==s.round||s.concern) fail(409,'No open reporting slot.');
+    s.concern=true;
+    store.put('shipments',s);
+    log('INDEPENDENT_CHECK_REQUESTED',{shipment:s.code,round:s.round});
+    changed('An independent check was requested');
+    res.json({ok:true});
+  });
+
+  app.get('/api/audits',auth('auditor'),(_req,res)=>{
+    res.json(db.shipments.filter(s=>s.status==='audit_pending').map(s=>({
+      id:s.id,code:s.code,round:s.round,place:store.get('needs',s.needId).place,
+      reasons:s.audit.reasons,units:s.audit.units,counts:s.counts,distance:s.proof.distance
+    })));
+  });
+  app.post('/api/audits/:id',auth('auditor'),(req,res)=>{
+    const s=getShipment(req.params.id);
+    const {round,accept,checked}=req.body;
+    if(s.status!=='audit_pending'||round!==s.round)fail(409,'This review is no longer open.');
+    if([s.volunteerId,s.supplierId,s.audit.reviewer].includes(req.user.id))fail(403,'Independent auditor required.');
+    if(typeof accept!=='boolean'||(accept&&checked!==s.audit.units))fail(400,'Confirm the proposed quantity independently or return the case.');
+    const units=s.audit.units;
+    if(accept){s.concern=false;complete(s,units);}
+    else {s.concern=true;resetAttempt(s,'awaiting_stock');}
+    store.put('shipments',s);
+    log(accept?'AUDIT_ACCEPTED':'AUDIT_RETURNED',{shipment:s.code,round,accepted:accept?units:0,by:req.user.id});
+    changed('Independent check completed');
+    res.json({status:s.status});
+  });
+
+  // Stateless exercise uses the same approval policy as the actual review route.
+  if(demo)app.post('/api/judge',limit('judge',240),(req,res)=>{
+    const counts=L.reconcile(10,8,7);
+    if(!decision(req.body.units,counts,['Volunteer and camp counts differ']))
+      fail(400,'Blocked. Both parties accounted for only 7 kits.');
+    res.json({accepted:req.body.units,remaining:10-req.body.units,spent:5000});
+  });
+
   app.post('/api/shipments/:id/restart', auth('ngo', 'admin'), (req, res) => {
     const s = getShipment(req.params.id);
+    if(req.user.region && req.user.region!==store.get('needs',s.needId).campaignId)fail(403,'Use your own regional desk.');
     if (!['in_transit', 'awaiting_stock'].includes(s.status) || req.body.round !== (s.round ?? 1))
       fail(409, 'Refresh this shipment before releasing it.');
     const restocked = s.status === 'awaiting_stock';
@@ -632,7 +693,13 @@ export async function createApp(env = process.env) {
     const distance = Math.round(L.distanceMetres(here, n));
     const photo = await savePhoto(req.file);
     if (s.round !== round || s.status !== 'in_transit') fail(409, 'This delivery was already submitted.');
-    const reused = photo && db.shipments.some((x) => x.id !== s.id && x.proof?.photoHash === photo.hash);
+    const history=db.shipments.flatMap(x=>x.auditHistory??[]);
+    const reused=photo && (history.some(h=>h.photo===photo.hash) ||
+      db.ledger.some(e=>e.type.startsWith('DELIVERY_') && e.data.photoHash===photo.hash && e.data.shipment!==s.code));
+    const at=Date.now(),site=sha256([(n.place??'').trim().toLowerCase(),n.lat.toFixed(2),n.lng.toFixed(2)].join('|'));
+    const reasons=n.category==='rescue'?[]:screen(history,s.volunteerId,site,at,randomInt(100)<auditPercent,s.concern);
+    s.audit={reasons};
+    (s.auditHistory??=[]).push({at,site,volunteer:s.volunteerId,photo:photo?.hash});
     const otpOk = s.otpTries < 5 && req.body.otp === s.otp;
     s.otpTries += 1;
     const problems = [
@@ -644,10 +711,10 @@ export async function createApp(env = process.env) {
       reused && 'Photo was already used for another delivery',
     ].filter(Boolean);
     s.proof = { ...here, distance, photo: photo?.url ?? null, photoHash: photo?.hash ?? null, at: Date.now(), problems };
-    if (problems.length) s.status = 'flagged'; else complete(s, remaining(s));
+    if (problems.length) s.status = 'flagged'; else creditOrHold(s, remaining(s));
     store.put('shipments', s);
-    log(problems.length ? 'DELIVERY_FLAGGED' : 'DELIVERY_VERIFIED', { shipment: s.code, need: s.needId, round, counts, confirmed: s.confirmed ?? 0, distance, photoHash: s.proof.photoHash, problems });
-    changed(problems.length ? 'A delivery needs review' : 'Delivery verified');
+    log(problems.length ? 'DELIVERY_FLAGGED' : s.status==='audit_pending'?'DELIVERY_PENDING':'DELIVERY_VERIFIED', { shipment: s.code, need: s.needId, round, counts, confirmed: s.confirmed ?? 0, distance, photoHash: s.proof.photoHash, problems });
+    changed(s.status==='verified'?'Delivery verified':'A delivery needs review');
     res.json({ status: s.status, problems });
   });
 
@@ -659,17 +726,20 @@ export async function createApp(env = process.env) {
     const { approve, units, round } = req.body;
     if (typeof approve !== 'boolean' || round !== (s.round ?? 1)) fail(409, 'Refresh this review.');
     const counts = balance(s);
-    const rescue = store.get('needs',s.needId).category === 'rescue';
-    const max = rescue ? remaining(s) : (counts?.agreed ?? 0);
+    const need=store.get('needs',s.needId);
+    if(req.user.region && req.user.region!==need.campaignId) fail(403,'Use your own regional desk.');
     if (approve && (!s.proof?.problems?.length || s.proof.problems.some(p =>
         !['Volunteer and camp counts differ','Partial delivery'].includes(p))))
       fail(409,'Evidence checks failed. Return the shipment for a new handover.');
-    if (approve && (!Number.isSafeInteger(units) || units < 1 || units > max))
+    if (approve && !decision(units,counts,s.proof.problems))
       fail(400, 'Confirm only units accounted for in this handover.');
-    if (approve) complete(s, units);
+    if (approve) {
+      if(s.audit)s.audit.reviewer=req.user.id;
+      creditOrHold(s,units);
+    }
     else resetAttempt(s, 'dispatched');
     store.put('shipments', s);
-    log(approve ? 'REVIEW_APPROVED' : 'REVIEW_REJECTED', { shipment: s.code, round, accepted: approve ? units : 0,
+    log(s.status==='audit_pending'?'REVIEW_PENDING':approve?'REVIEW_APPROVED':'REVIEW_REJECTED', { shipment: s.code, round, accepted: approve && s.status!=='audit_pending' ? units : 0,
       remaining: remaining(s), by: req.user.name, note });
     changed('A flagged delivery was reviewed');
     res.json({ ok: true });
@@ -697,7 +767,7 @@ export async function createApp(env = process.env) {
         code: s.code, status: s.status, qty: s.qty,
         remaining: remaining(s),
         ...(s.status === 'in_transit' ? { otp: n.category === 'rescue' || s.counts?.camp != null ? s.otp : null, id: s.id, round: s.round,
-          token: s.campKey, myCount: s.counts?.camp } : {}),
+          token: s.campKey, requested:!!s.concern, myCount: s.counts?.camp } : {}),
       })),
     });
   });

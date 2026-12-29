@@ -1,7 +1,7 @@
 import { CountForm } from '../components/Handover.jsx';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useLive } from '../api.js';
+import { api, useLive } from '../api.js';
 import { ago, Meter, Page, Problem, rupees, Status, useApp } from '../components/ui.jsx';
 import { useT } from '../i18n.js';
 
@@ -20,7 +20,7 @@ export default function Track() {
   const t = useT();
   const { code } = useParams();
   const go = useNavigate();
-  const { config } = useApp();
+  const { config,notify } = useApp();
   const [input, setInput] = useState(code || '');
   const { data, error } = useLive(code ? `/track/${encodeURIComponent(code)}` : null);
   const fresh = data?.code === code?.toUpperCase() ? data : null;
@@ -60,6 +60,10 @@ export default function Track() {
               <div key={s.code} className="rounded-xl bg-tint p-3">
                 <p className="flex flex-wrap items-center gap-2"><Status value={s.status} />{s.code}, {s.qty - s.remaining} / {s.qty} {t('confirmed')}</p>
                 {s.token && fresh.need.category !== 'rescue' && <CountForm key={s.round} s={s} side="camp" />}
+                {s.token && (s.requested?<p>Independent check requested.</p>:<button className="btn btn-quiet" onClick={async()=>{
+                  if(!window.confirm('Request an independent check before credit? No name is collected. This request is linked to the shipment and logged.'))return;
+                  try{await api('/shipments/'+s.id+'/concern',{body:{round:s.round,token:s.token}});notify('Check requested.')}catch(e){notify(e.message)}
+                }}>Report a discrepancy without a name</button>)}
                 {s.otp && (s.myCount != null || fresh.need.category === 'rescue') && <p className="mt-2">{t('Delivery code:')} <strong className="font-display text-2xl tracking-widest">{s.otp}</strong><br /><span className="text-sm">{t('Tell the volunteer only after you receive the supplies.')}</span></p>}
               </div>
             ))}

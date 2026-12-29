@@ -5,11 +5,10 @@ How can NGOs verify how much aid a camp received when its count differs from the
 
 ## One-minute demo
 
-1. Open /walkthrough. Ten food kits cost ₹5,000. The volunteer reports eight and the camp reports seven. Would you close the request?
-2. Point out the seven agreed units, one disputed kit and two missing kits. Move either slider to demonstrate that agreement on eight still leaves two due.
-3. Reset the example. Accept only seven. Three remain open and the donor has spent ₹5,000. The simulation uses the same count calculation as the server.
-4. Show the actual NGO review and donor receipt on slide 4. Explain that the server blocks automatic completion even if all four evidence checks pass.
-5. For a live handover, follow the README. The online base demo may still show the original workflow. Use the local build for two-sided counts.
+1. Open /judge and follow the six steps. The server blocks eight and accepts seven. Show the three outstanding kits.
+2. If connectivity fails, play the downloaded one-minute judge video.
+3. Explain separate auditor approval on a sampled case. Demo roles are public. They demonstrate permissions without establishing real independence.
+4. For questions about prices and alternatives see [market notes](docs/market.md). For volunteer interviews use the [pilot guide](docs/field-pilot.md).
 
 ## Likely objections, in priority order
 

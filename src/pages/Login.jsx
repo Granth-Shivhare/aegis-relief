@@ -31,7 +31,7 @@ export default function Login() {
             <h3>{t('Try a demo role')}</h3>
             <Link className="mt-3 inline-block font-bold text-brand underline" to="/operations?team=1">Choose a regional team or camp lead</Link>
             <div className="mt-3 flex flex-wrap gap-2">
-              {['admin', 'ngo', 'donor', 'supplier', 'volunteer'].map((r) => <button key={r} className="btn btn-quiet capitalize" onClick={() => send({ email: `${r}@demo.in`, password: config.demoPassword }, '/auth/login')}>{r === 'ngo' ? 'NGO' : r}</button>)}
+              {['admin', 'ngo', 'donor', 'supplier', 'volunteer', 'auditor'].map((r) => <button key={r} className="btn btn-quiet capitalize" onClick={() => send({ email: `${r}@demo.in`, password: config.demoPassword }, '/auth/login')}>{r === 'ngo' ? 'NGO' : r}</button>)}
             </div>
           </div>
         )}
@@ -40,7 +40,7 @@ export default function Login() {
             {mode === 'register' && (<>
               <label className="field">{t('Name or organisation')}<input className="input" required value={form.name} onChange={set('name')} /></label>
               <label className="field">{t('I am a')}
-                <select className="input" value={form.role} onChange={set('role')}><option value="donor">Donor</option><option value="volunteer">Volunteer</option><option value="ngo">NGO (needs approval)</option><option value="supplier">Supplier (needs approval)</option></select>
+                <select className="input" value={form.role} onChange={set('role')}><option value="donor">Donor</option><option value="volunteer">Volunteer</option><option value="ngo">NGO (needs approval)</option><option value="supplier">Supplier (needs approval)</option><option value="auditor">Auditor (needs approval)</option></select>
               </label>
             </>)}
             <label className="field">{t('Email')}<input className="input" type="email" required autoComplete="email" value={form.email} onChange={set('email')} /></label>

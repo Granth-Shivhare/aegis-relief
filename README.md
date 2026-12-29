@@ -6,6 +6,10 @@ A volunteer counts eight food kits. The camp counts seven. ReliefChain holds the
 
 [Pitch and pilot plan](PITCH_NOTES.md) · [Architecture and data limits](docs/architecture.md)
 
+[One-minute judge demo](https://aegis-relief-1dce.onrender.com/judge) · [Captioned video](https://aegis-relief-1dce.onrender.com/judge.mp4) · [Pilot protocol](docs/field-pilot.md) · [Market and costs](docs/market.md)
+
+The judge exercise sends two scripted approval attempts to the actual server policy without changing shared records. Use the Auditor demo role for a separate spot check. Delivery samples can be held, so the donor may have to wait for an auditor even after NGO review.
+
 ## Run it
 Needs Node 20 or newer.
 
