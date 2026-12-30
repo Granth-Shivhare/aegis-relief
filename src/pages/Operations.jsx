@@ -49,7 +49,7 @@ function Exercise({ region }) {
 
 function Export({r}) {
   function download() {
-    const rows = [['ReliefChain training report',r.city,r.hazard,new Date().toISOString()],
+    const rows = [['AegisRelief training report',r.city,r.hazard,new Date().toISOString()],
       ['Simulated INR raised','INR ordered','Verified shipments','Flagged shipments','Food kits transferred'],
       [r.totals.raised,r.totals.spent,r.totals.verified,r.totals.flagged,r.totals.transferred],[],['Camp','Stock','Target','Outgoing','Incoming','Short after commitments','Hours of cover'],
       ...r.inventory.map(c=>[c.name,c.stock,c.target,c.outgoing,c.incoming,c.short,c.hours]),
@@ -58,7 +58,7 @@ function Export({r}) {
     const csv = rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
-    a.href=url; a.download='ReliefChain-'+r.id+'-demo.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    a.href=url; a.download='AegisRelief-'+r.id+'-demo.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
   return <section className="card space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2>{r.city} sponsor report</h2>

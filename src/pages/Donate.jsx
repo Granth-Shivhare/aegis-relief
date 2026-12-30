@@ -43,7 +43,7 @@ export default function Donate() {
       if (r.code) return setState({ code: r.code });
       await loadRazorpay();
       new window.Razorpay({
-        key: r.razorpay.key, order_id: r.razorpay.orderId, amount: r.razorpay.amount, name: 'ReliefChain', theme: { color: '#5a32d6' },
+        key: r.razorpay.key, order_id: r.razorpay.orderId, amount: r.razorpay.amount, name: 'AegisRelief', theme: { color: '#5a32d6' },
         handler: (res) => api('/donations/verify', { body: res }).then((v) => setState({ code: v.code })).catch((x) => setState({ error: x.message })),
         modal: { ondismiss: () => setState({}) },
       }).open();

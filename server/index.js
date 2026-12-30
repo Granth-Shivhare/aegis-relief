@@ -9,7 +9,7 @@ if (!isDemo && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16)) 
 }
 const { server, store } = await createApp();
 server.listen(port, () => {
-  console.log(`ReliefChain API on http://localhost:${port}  (storage: ${store.backend})`);
+  console.log(`AegisRelief API on http://localhost:${port}  (storage: ${store.backend})`);
   if (process.env.DEMO_MODE !== 'false') console.log('Demo mode: sample data, simulated payments, demo logins. Set DEMO_MODE=false for real use.');
 });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { await store.close(); process.exit(0); });

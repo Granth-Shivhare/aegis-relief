@@ -22,7 +22,7 @@ How can NGOs verify how much aid a camp received when its count differs from the
 
 ## Pilot protocol
 
-Recruit five volunteers. Each tries two comparable sets of ten fictional handovers. Alternate the starting method between chat plus spreadsheet and ReliefChain. For each set use four full deliveries, two matching short counts, two conflicting counts, one duplicate upload and one location anomaly. Include a connectivity interruption in both sets. Never use real beneficiary data.
+Recruit five volunteers. Each tries two comparable sets of ten fictional handovers. Alternate the starting method between chat plus spreadsheet and AegisRelief. For each set use four full deliveries, two matching short counts, two conflicting counts, one duplicate upload and one location anomaly. Include a connectivity interruption in both sets. Never use real beneficiary data.
 
 Record participant alias, method, case, expected credit, actual credit, false closure, extra units counted and elapsed seconds. Compare raw error counts and median seconds per decision. Report failures and sample size. These are proposed measures only.
 

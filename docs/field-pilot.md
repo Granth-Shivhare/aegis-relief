@@ -1,4 +1,4 @@
-# ReliefChain pilot guide
+# AegisRelief pilot guide
 
 ## Interview before showing the product
 

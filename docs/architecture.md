@@ -1,4 +1,4 @@
-# ReliefChain architecture
+# AegisRelief architecture
 
 React screens in `src/` use the Express API in `server/app.js`. Socket.IO signals changes and clients reload the relevant view. The backend uses one in-memory instance with a JSON-file store by default or optional MongoDB persistence. It does not support multiple writers or transaction-safe settlement.
 

@@ -46,7 +46,7 @@ function Header({ demo, user, lang, setLang }) {
       <motion.div style={{ scaleX }} className="h-[2.5px] origin-left bg-brand" aria-hidden />
       <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">
         <Link to="/" className="mr-auto flex items-center gap-2 font-display text-xl font-bold transition-transform hover:scale-[1.02]">
-          <span className="grid size-9 place-items-center rounded-lg bg-brand text-on-brand shadow-sm"><Link2 size={20} aria-hidden /></span>ReliefChain
+          <span className="grid size-9 place-items-center rounded-lg bg-brand text-on-brand shadow-sm"><Link2 size={20} aria-hidden /></span>AegisRelief
         </Link>
         <nav className="hidden items-center gap-0.5 text-sm xl:flex" aria-label="Main">
           {links.map(([to, label]) => (
@@ -193,7 +193,7 @@ function Footer({ demo }) {
   return (
     <footer className="mt-8 border-t border-line px-4 pt-6 pb-24 text-center text-sm text-muted">
       <p className="font-bold text-ink">{t('In immediate danger? Call 112.')}</p>
-      <p>{t('ReliefChain, built by team Gryffindor.')}{demo ? ` ${t('Demo mode: campaigns and payments are samples.')}` : ''}</p>
+      <p>{t('AegisRelief, built by team Gryffindor.')}{demo ? ` ${t('Demo mode: campaigns and payments are samples.')}` : ''}</p>
     </footer>
   );
 }

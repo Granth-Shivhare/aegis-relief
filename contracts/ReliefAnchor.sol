@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-/// Stores fingerprints of the ReliefChain ledger. If someone later rewrites the
+/// Stores fingerprints of the AegisRelief ledger. If someone later rewrites the
 /// database and recomputes every hash, the rewritten head will not match these.
 contract ReliefAnchor {
     address public immutable owner;

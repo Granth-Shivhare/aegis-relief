@@ -19,7 +19,7 @@ export default function Ledger() {
   const act = (path) => api(path, { method: 'POST' }).then((r) => r.tx && notify(`Anchored: ${r.tx}`)).catch((e) => notify(e.message));
   const download = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify([...entries].reverse(), null, 2)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: 'reliefchain-ledger.json' }).click();
+    Object.assign(document.createElement('a'), { href: url, download: 'aegis-relief-ledger.json' }).click();
     URL.revokeObjectURL(url);
   };
   return (

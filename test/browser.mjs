@@ -143,7 +143,7 @@ test('regional demo in Chrome: simulate, reserve, collect, confirm and export',a
     const download=p.waitForEvent('download');
     await button('CSV').click();
     const file=await download;
-    assert.equal(file.suggestedFilename(),'ReliefChain-bhopal-demo.csv');
+    assert.equal(file.suggestedFilename(),'AegisRelief-bhopal-demo.csv');
     const {readFile}=await import('node:fs/promises');
     assert.match(await readFile(await file.path(),'utf8'),/School camp","60","received"/);
     await checkWidth();

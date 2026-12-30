@@ -8,7 +8,7 @@ import tailwind from '@tailwindcss/vite';
 // Cache the production app shell, including lazy routes, before announcing offline readiness.
 function offlineShell() {
   return {
-    name: 'reliefchain-offline-shell',
+    name: 'aegis-relief-offline-shell',
     apply: 'build',
     async writeBundle({ dir }) {
       const names = (await readdir(path.join(dir, 'assets'))).filter(n => /\.(js|css)$/.test(n)).sort();

@@ -1,8 +1,8 @@
-# ReliefChain
+# AegisRelief
 
 **SKYVEX ’27 · Team Gryffindor · Digital Trust, Finance & Governance**
 
-A volunteer counts eight food kits. The camp counts seven. ReliefChain holds the shipment for review and lets the NGO confirm only the units it can account for. The donor sees the outstanding balance.
+A volunteer counts eight food kits. The camp counts seven. AegisRelief holds the shipment for review and lets the NGO confirm only the units it can account for. The donor sees the outstanding balance.
 
 [Pitch and pilot plan](PITCH_NOTES.md) · [Architecture and data limits](docs/architecture.md)
 

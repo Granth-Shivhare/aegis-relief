@@ -355,7 +355,7 @@ export async function createApp(env = process.env) {
         need.possibleDuplicate = duplicate.id;
         store.put('needs', need);
       }
-      reply = `ReliefChain received it. Tracking code ${need.code}`;
+      reply = `AegisRelief received it. Tracking code ${need.code}`;
       changed('New need received by SMS');
     }
     if (req.is('application/x-www-form-urlencoded'))
